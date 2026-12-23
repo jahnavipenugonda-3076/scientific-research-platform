@@ -11,9 +11,9 @@ export default function Login() {
 
     try {
       const response = await api.post(
-  "/api/auth/login",
-  { email, password }
-);
+         "/api/auth/login",
+         { email, password }
+      );
       localStorage.setItem(
         "token",
         response.data.access_token
