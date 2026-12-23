@@ -13,3 +13,4 @@ openpyxl
 python-multipart
 langgraph
 python-jose[cryptography]
+passlib[bcrypt]
