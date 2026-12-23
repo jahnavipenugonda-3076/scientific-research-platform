@@ -1,3 +1,4 @@
+
 fastapi
 uvicorn[standard]
 pydantic
@@ -11,3 +12,4 @@ statsmodels
 openpyxl
 python-multipart
 langgraph
+python-jose[cryptography]
