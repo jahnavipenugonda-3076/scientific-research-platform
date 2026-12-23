@@ -2,7 +2,7 @@
 from app.database.connection import get_connection
 
 
-def save_research(topic: str):
+def save_research(topic: str, user_id: int):
     connection = get_connection()
 
     try:
@@ -10,21 +10,38 @@ def save_research(topic: str):
 
         cursor.execute(
             """
-            INSERT INTO research (topic)
-            VALUES (?)
+            INSERT INTO research (topic, user_id)
+            VALUES (?, ?)
             """,
-            (topic,)
+            (topic, user_id)
         )
 
         connection.commit()
-
-        research_id = cursor.lastrowid
-
-        return get_research_by_id(research_id)
+        return get_research_by_id(cursor.lastrowid)
 
     finally:
         connection.close()
 
+
+def get_all_research(user_id: int):
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            SELECT * FROM research
+            WHERE user_id = ?
+            ORDER BY id DESC
+            """,
+            (user_id,)
+        )
+
+        return [dict(row) for row in cursor.fetchall()]
+
+    finally:
+        connection.close()
 
 def get_research_by_id(research_id: int):
     connection = get_connection()
