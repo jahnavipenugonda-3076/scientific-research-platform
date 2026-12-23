@@ -42,18 +42,18 @@ def initialize_database():
         """)
 
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS workflow_runs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                topic TEXT NOT NULL,
-                status TEXT NOT NULL,
-                total_agents INTEGER DEFAULT 0,
-                completed_agents INTEGER DEFAULT 0,
-                error TEXT,
-                user_id INTEGER NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(user_id) REFERENCES users(id)
-            )
-        """)
+    CREATE TABLE IF NOT EXISTS workflow_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        topic TEXT NOT NULL,
+        status TEXT NOT NULL,
+        total_agents INTEGER DEFAULT 0,
+        completed_agents INTEGER DEFAULT 0,
+        error TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    )
+""")
 
         connection.commit()
 
