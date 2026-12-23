@@ -31,10 +31,12 @@ def initialize_database():
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS research (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                topic TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'submitted',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 user_id INTEGER NOT NULL,
+                 topic TEXT NOT NULL,
+                 status TEXT NOT NULL DEFAULT 'submitted',
+                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                 FOREIGN KEY(user_id) REFERENCES users(id)
             )
         """)
 
@@ -47,6 +49,7 @@ def initialize_database():
                 completed_agents INTEGER DEFAULT 0,
                 error TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                user_id INTEGER NOT NULL
             )
         """)
 
