@@ -1,5 +1,5 @@
 import { useState } from "react";
-import axios from "axios";
+import api from "../services/api.js";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -10,11 +10,10 @@ export default function Login() {
     e.preventDefault();
 
     try {
-      const response = await axios.post(
-        "http://127.0.0.1:8000/api/auth/login",
-        { email, password }
-      );
-
+      const response = await api.post(
+  "/api/auth/login",
+  { email, password }
+);
       localStorage.setItem(
         "token",
         response.data.access_token
