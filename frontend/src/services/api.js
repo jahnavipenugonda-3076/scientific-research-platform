@@ -3,7 +3,7 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL:"https://scientific-research-backend.onrender.com",
-  timeout: 15000
+  timeout: 3000
 });
 
 // Backend connection
