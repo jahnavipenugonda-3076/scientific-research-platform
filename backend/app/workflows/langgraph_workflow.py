@@ -133,8 +133,7 @@ for index, name in enumerate(agent_order):
 research_graph = workflow.compile()
 
 
-def run_langgraph_workflow(topic: str):
-
+def run_langgraph_workflow(topic: str, user_id: int):
     topic = topic.strip()
 
     if len(topic) < 3:
@@ -143,13 +142,14 @@ def run_langgraph_workflow(topic: str):
         )
 
     initial_state: ResearchState = {
-        "topic": topic,
-        "results": {},
-        "execution_log": [],
-        "current_agent": "",
-        "status": "running",
-        "error": ""
-    }
+    "user_id": user_id,
+    "topic": topic,
+    "results": {},
+    "execution_log": [],
+    "current_agent": "",
+    "status": "running",
+    "error": ""
+}
 
     final_state = research_graph.invoke(initial_state)
 
@@ -165,13 +165,14 @@ def run_langgraph_workflow(topic: str):
     execution_log = final_state.get("execution_log", [])
 
     run_id = save_workflow_run(
-        topic=topic,
-        status=status,
-        total_agents=7,
-        completed_agents=len(results),
-        error=error,
-        results=results
-    )
+    user_id=user_id,
+    topic=topic,
+    status=status,
+    total_agents=7,
+    completed_agents=len(results),
+    error=error,
+    results=results
+)
 
     return {
         "run_id": run_id,
