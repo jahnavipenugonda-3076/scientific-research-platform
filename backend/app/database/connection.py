@@ -13,6 +13,7 @@ def get_connection():
     return connection
 
 
+
 def initialize_database():
     connection = get_connection()
 
@@ -31,12 +32,12 @@ def initialize_database():
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS research (
-                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 user_id INTEGER NOT NULL,
-                 topic TEXT NOT NULL,
-                 status TEXT NOT NULL DEFAULT 'submitted',
-                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                 FOREIGN KEY(user_id) REFERENCES users(id)
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                topic TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'submitted',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(id)
             )
         """)
 
@@ -48,8 +49,9 @@ def initialize_database():
                 total_agents INTEGER DEFAULT 0,
                 completed_agents INTEGER DEFAULT 0,
                 error TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                user_id INTEGER NOT NULL
+                user_id INTEGER NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(id)
             )
         """)
 
