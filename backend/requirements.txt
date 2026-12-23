@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+groq
+pandas
+numpy
+scipy
+statsmodels
+openpyxl
+python-multipart
+langgraph

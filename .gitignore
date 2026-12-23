@@ -1,0 +1,11 @@
+**/node_modules/
+backend/venv/
+backend/data/uploads/
+backend/.env
+.env
+.env.*
+**/__pycache__/
+*.pyc
+*.db
+*.sqlite
+frontend/dist/
