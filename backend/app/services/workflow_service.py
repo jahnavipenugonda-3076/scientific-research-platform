@@ -18,12 +18,13 @@ def ensure_results_column(cursor):
 
 
 def save_workflow_run(
+    user_id: int,
     topic: str,
     status: str,
     total_agents: int,
     completed_agents: int,
-    error: str = "",
-    results: dict = None
+    error: str,
+    results: dict
 ):
     connection = get_connection()
 
@@ -34,17 +35,15 @@ def save_workflow_run(
 
         cursor.execute(
             """
-            INSERT INTO workflow_runs
-            (
-                topic,
-                status,
-                total_agents,
-                completed_agents,
-                error,
-                results
+            INSERT INTO workflow_runs (
+                 user_id,
+                 topic,
+                 status,
+                 total_agents,
+                 completed_agents,
+                 error
             )
             VALUES (?, ?, ?, ?, ?, ?)
-            """,
             (
                 topic,
                 status,
