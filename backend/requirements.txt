@@ -14,3 +14,4 @@ python-multipart
 langgraph
 python-jose[cryptography]
 passlib[bcrypt]
+email-validator
