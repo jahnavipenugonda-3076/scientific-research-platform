@@ -33,27 +33,25 @@ def save_workflow_run(
 
         ensure_results_column(cursor)
 
-        cursor.execute(
-            """
-            INSERT INTO workflow_runs (
-                 user_id,
-                 topic,
-                 status,
-                 total_agents,
-                 completed_agents,
-                 error
-            )
-            VALUES (?, ?, ?, ?, ?, ?)
-            (
-                topic,
-                status,
-                total_agents,
-                completed_agents,
-                error,
-                json.dumps(results or {}, ensure_ascii=False)
-            )
-        )
-
+        
+        cursor.execute("""
+    INSERT INTO workflow_runs (
+        topic,
+        status,
+        total_agents,
+        completed_agents,
+        error,
+        user_id
+    )
+    VALUES (?, ?, ?, ?, ?, ?)
+""", (
+    topic,
+    status,
+    total_agents,
+    completed_agents,
+    error,
+    user_id
+))
         connection.commit()
 
         return cursor.lastrowid
