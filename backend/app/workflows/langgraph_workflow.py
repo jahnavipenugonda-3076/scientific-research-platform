@@ -1,5 +1,4 @@
 
-
 from typing import Any
 from datetime import datetime, timezone
 
@@ -18,9 +17,19 @@ from app.agents.report_agent import run_report_agent
 from app.services.workflow_service import save_workflow_run
 
 
-# ----------------------------------
-# Agent Node
-# ----------------------------------
+AGENT_FUNCTIONS = {
+    "planning": run_planning_agent,
+    "literature": run_literature_agent,
+    "analysis": run_analysis_agent,
+    "writing": run_writing_agent,
+    "citation": run_citation_agent,
+    "validation": run_validation_agent,
+    "report": run_report_agent
+}
+
+AGENT_ORDER = list(AGENT_FUNCTIONS.keys())
+TOTAL_AGENTS = len(AGENT_ORDER)
+
 
 def make_agent_node(agent_name: str, agent_function):
 
@@ -78,9 +87,7 @@ def make_agent_node(agent_name: str, agent_function):
                         "execution_log": logs,
                         "current_agent": agent_name,
                         "status": "error",
-                        "error": (
-                            f"{agent_name} failed: {str(exc)}"
-                        )
+                        "error": f"{agent_name} failed: {str(exc)}"
                     }
 
         return {
@@ -91,10 +98,6 @@ def make_agent_node(agent_name: str, agent_function):
     return agent_node
 
 
-# ----------------------------------
-# Conditional Routing
-# ----------------------------------
-
 def route_after_agent(state: ResearchState):
 
     if state.get("status") == "error":
@@ -103,30 +106,11 @@ def route_after_agent(state: ResearchState):
     return "continue"
 
 
-# ----------------------------------
-# Agent Configuration
-# ----------------------------------
+# Build LangGraph
 
 workflow = StateGraph(ResearchState)
 
-agent_functions = {
-    "planning": run_planning_agent,
-    "literature": run_literature_agent,
-    "analysis": run_analysis_agent,
-    "writing": run_writing_agent,
-    "citation": run_citation_agent,
-    "validation": run_validation_agent,
-    "report": run_report_agent
-}
-
-agent_order = list(agent_functions.keys())
-
-
-# ----------------------------------
-# Register Nodes
-# ----------------------------------
-
-for name, function in agent_functions.items():
+for name, function in AGENT_FUNCTIONS.items():
 
     workflow.add_node(
         name,
@@ -134,17 +118,13 @@ for name, function in agent_functions.items():
     )
 
 
-# ----------------------------------
-# Workflow Edges
-# ----------------------------------
+workflow.add_edge(START, AGENT_ORDER[0])
 
-workflow.add_edge(START, "planning")
-
-for index, name in enumerate(agent_order):
+for index, name in enumerate(AGENT_ORDER):
 
     next_agent = (
-        agent_order[index + 1]
-        if index + 1 < len(agent_order)
+        AGENT_ORDER[index + 1]
+        if index + 1 < TOTAL_AGENTS
         else END
     )
 
@@ -158,16 +138,10 @@ for index, name in enumerate(agent_order):
     )
 
 
-# ----------------------------------
-# Compile Graph
-# ----------------------------------
-
 research_graph = workflow.compile()
 
 
-# ----------------------------------
-# Run LangGraph Workflow
-# ----------------------------------
+# Execute workflow
 
 def run_langgraph_workflow(
     topic: str,
@@ -187,75 +161,51 @@ def run_langgraph_workflow(
     initial_state: ResearchState = {
 
         "user_id": user_id,
-
         "topic": topic,
-
         "results": {},
-
         "execution_log": [],
-
         "current_agent": "",
-
         "status": "running",
-
         "error": ""
     }
 
-    # Execute workflow
     final_state = research_graph.invoke(initial_state)
 
     results = final_state.get("results", {})
-
     error = final_state.get("error", "")
 
     execution_log = final_state.get(
         "execution_log", []
     )
 
-    # Determine status
     status = (
         "failed" if error
-        else "completed" if len(results) == 7
+        else "completed" if len(results) == TOTAL_AGENTS
         else "incomplete"
     )
 
-    # Save workflow history
     run_id = save_workflow_run(
 
         user_id=user_id,
-
         topic=topic,
-
         status=status,
-
-        total_agents=7,
-
+        total_agents=TOTAL_AGENTS,
         completed_agents=len(results),
-
         error=error,
-
         results=results
     )
 
     return {
 
         "run_id": run_id,
-
         "status": status,
-
         "topic": topic,
-
-        "total_agents": 7,
-
+        "total_agents": TOTAL_AGENTS,
         "completed_agents": len(results),
-
         "current_agent": final_state.get(
             "current_agent", ""
         ),
-
         "error": error,
-
         "execution_log": execution_log,
-
         "results": results
     }
