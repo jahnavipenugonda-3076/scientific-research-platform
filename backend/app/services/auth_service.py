@@ -1,11 +1,21 @@
-
+import os
 from datetime import datetime, timedelta, timezone
-from jose import jwt
-from passlib.context import CryptContext
 
-SECRET_KEY = "change-this-to-a-long-random-secret-key"
+from jose import jwt, JWTError
+from passlib.context import CryptContext
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "change-this-to-a-long-random-secret-key"
+)
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
+
+security = HTTPBearer()
 
 pwd_context = CryptContext(
     schemes=["pbkdf2_sha256"],
@@ -35,3 +45,34 @@ def create_access_token(data: dict):
         SECRET_KEY,
         algorithm=ALGORITHM
     )
+
+
+# Verify JWT and get logged-in user ID
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials = Depends(security)
+):
+    try:
+        token = credentials.credentials
+
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        user_id = payload.get("sub")
+
+        if user_id is None:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid authentication token"
+            )
+
+        return int(user_id)
+
+    except (JWTError, ValueError, TypeError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
