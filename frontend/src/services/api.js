@@ -111,7 +111,14 @@ export const getCorrelation = async (datasetId) => {
 
   return response.data;
 };
+// -------------------------
+// Research List
+// -------------------------
 
+export const getResearchList = async () => {
+  const response = await api.get("/api/research");
+  return response.data;
+};
 // -------------------------
 // Export
 // -------------------------
