@@ -43,14 +43,17 @@ export const runResearch = async (topic) => {
   return response.data;
 };
 
+
 // -------------------------
 // LangGraph
 // -------------------------
 
-export const runLangGraph = async (topic) => {
+export const runLangGraphResearch = async (topic, userId) => {
   const response = await api.post("/api/langgraph/run", {
     topic,
+    user_id: userId,
   });
+
   return response.data;
 };
 
@@ -68,12 +71,13 @@ export const getDatasets = async () => {
 // Workflow History
 // -------------------------
 
-export const getWorkflowHistory = async () => {
-  const response = await api.get("/api/research");
+// -------------------------
+// Workflow History
+// -------------------------
 
-  return {
-    history: response.data
-  };
+export const getWorkflowHistory = async () => {
+  const response = await api.get("/api/langgraph/history");
+  return response.data;
 };
 export const uploadDataset = async (file) => {
   const formData = new FormData();
