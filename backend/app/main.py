@@ -4,13 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core.config import settings
-from app.database.connection import initialize_database
-
-from app.api.routes import router as platform_router
+from app.api.routes import router
 from app.api.data_routes import router as data_router
 from app.api.langgraph_routes import router as langgraph_router
 from app.api.auth_routes import router as auth_router
+
+from app.core.config import settings
+from app.database.connection import initialize_database
 
 
 @asynccontextmanager
@@ -33,16 +33,16 @@ app.add_middleware(
         "http://localhost:5173",
         "http://localhost:5174",
         "http://localhost:5175",
-        "https://scientific-research-platform.onrender.com",
+        "https://scientific-research-platform.onrender.com"
     ],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
 )
 
 
 app.include_router(
-    platform_router,
+    router,
     prefix="/api",
     tags=["Platform"]
 )
@@ -50,13 +50,13 @@ app.include_router(
 app.include_router(
     data_router,
     prefix="/api/data",
-    tags=["Scientific Data Processing"]
+    tags=["Scientific Data"]
 )
 
 app.include_router(
     langgraph_router,
     prefix="/api/langgraph",
-    tags=["LangGraph Workflow"]
+    tags=["LangGraph"]
 )
 
 app.include_router(
@@ -73,8 +73,3 @@ def home():
         "status": "running",
         "message": "Welcome to Scientific Research Platform"
     }
-
-
-@app.get("/health")
-def health():
-    return {"status": "healthy"}
