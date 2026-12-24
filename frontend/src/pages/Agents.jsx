@@ -47,9 +47,13 @@ export default function Agents() {
     setResult(null);
 
     try {
-      const data = await runLangGraphResearch(topic.trim());
-      setResult(data);
-      await loadHistory();
+      const data = await runLangGraphResearch(
+  topic.trim(),
+  userId
+);
+
+setResult(data.data);
+await loadHistory();
     } catch (err) {
       setError(
         err.response?.data?.detail || "Workflow execution failed."
