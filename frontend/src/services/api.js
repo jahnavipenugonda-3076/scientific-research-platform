@@ -1,35 +1,41 @@
-
 import axios from "axios";
 
+// Render backend URL
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
   "https://scientific-research-backend.onrender.com";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 120000,
   headers: {
-    "Content-Type": "application/json",
+    Accept: "application/json",
   },
 });
 
-// Authentication
-export const login = async (data) => {
-  const response = await api.post("/api/auth/login", data);
-  return response.data;
+// Common error handler
+const handleError = (error) => {
+  const message =
+    error.response?.data?.detail ||
+    error.response?.data?.message ||
+    error.message ||
+    "Something went wrong";
+
+  console.error("API Error:", message);
+  throw new Error(message);
 };
 
-export const register = async (data) => {
-  const response = await api.post("/api/auth/register", data);
-  return response.data;
-};
+// ----------------------------------
+// Backend Connection
+// ----------------------------------
 
-// Backend health check
 export const checkBackend = async () => {
   try {
-    const response = await api.get("/");
+    const response = await api.get("/openapi.json");
+
     return {
       connected: true,
+      message: "Backend connected successfully",
       data: response.data,
     };
   } catch (error) {
@@ -40,84 +46,124 @@ export const checkBackend = async () => {
   }
 };
 
+// ----------------------------------
 // Research
+// ----------------------------------
+
 export const runResearch = async (topic) => {
-  const response = await api.post("/api/langgraph/run", {
-    topic: topic.trim(),
-  });
-  return response.data;
+  try {
+    const response = await api.post("/api/research", {
+      topic: topic.trim(),
+    });
+
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
-// LangGraph
+// ----------------------------------
+// LangGraph AI Agents
+// ----------------------------------
+
 export const runLangGraph = async (topic) => {
-  const response = await api.post("/api/langgraph/run", {
-    topic: topic.trim(),
-  });
-  return response.data;
+  try {
+    const response = await api.post(
+      "/api/langgraph/run",
+      {
+        topic: topic.trim(),
+      }
+    );
+
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
-export const getWorkflowHistory = async () => {
-  const response = await api.get("/api/langgraph/history");
-  return response.data;
-};
+// ----------------------------------
+// Dataset Management
+// ----------------------------------
 
-export const getWorkflowDetails = async (runId) => {
-  const response = await api.get(
-    `/api/langgraph/history/${runId}`
-  );
-  return response.data;
-};
-
-// Dataset management
 export const getDatasets = async () => {
-  const response = await api.get("/api/data/list");
-  return response.data;
+  try {
+    const response = await api.get("/api/data/list");
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
 export const uploadDataset = async (file) => {
-  const formData = new FormData();
-  formData.append("file", file);
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
 
-  const response = await api.post(
-    "/api/data/upload",
-    formData,
-    {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    }
-  );
+    const response = await api.post(
+      "/api/data/upload",
+      formData
+    );
 
-  return response.data;
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
 export const cleanDataset = async (datasetId) => {
-  const response = await api.post(
-    `/api/data/clean/${datasetId}`
-  );
-  return response.data;
+  try {
+    const response = await api.post(
+      /api/data/clean/${datasetId}
+    );
+
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
 export const getCorrelation = async (datasetId) => {
-  const response = await api.get(
-    `/api/data/correlation/${datasetId}`
-  );
-  return response.data;
+  try {
+    const response = await api.get(
+      /api/data/correlation/${datasetId}
+    );
+
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
-// Reports
-export const getResearchHistory = async () => {
-  const response = await api.get("/api/history");
-  return response.data;
+// ----------------------------------
+// Workflow History
+// ----------------------------------
+
+export const getWorkflowHistory = async () => {
+  try {
+    const response = await api.get(
+      "/api/langgraph/history"
+    );
+
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
 
-export const downloadReport = async (runId, format = "pdf") => {
-  const response = await api.get(
-    `/api/reports/${runId}/${format}`,
-    { responseType: "blob" }
-  );
+export const getWorkflowDetails = async (runId) => {
+  try {
+    const response = await api.get(
+      /api/langgraph/history/${runId}
+    );
 
-  return response.data;
+    return response.data;
+  } catch (error) {
+    handleError(error);
+  }
 };
+
+// ----------------------------------
+// Default Export
+// ----------------------------------
 
 export default api;
