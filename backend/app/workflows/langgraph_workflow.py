@@ -1,4 +1,5 @@
 
+
 from typing import Any
 from datetime import datetime, timezone
 
@@ -17,6 +18,10 @@ from app.agents.report_agent import run_report_agent
 from app.services.workflow_service import save_workflow_run
 
 
+# ----------------------------------
+# Agent Node
+# ----------------------------------
+
 def make_agent_node(agent_name: str, agent_function):
 
     def agent_node(state: ResearchState) -> dict[str, Any]:
@@ -30,6 +35,7 @@ def make_agent_node(agent_name: str, agent_function):
         for attempt in range(1, max_attempts + 1):
 
             try:
+
                 if agent_name == "report":
                     output = agent_function(topic, results)
                 else:
@@ -57,6 +63,7 @@ def make_agent_node(agent_name: str, agent_function):
             except Exception as exc:
 
                 if attempt == max_attempts:
+
                     logs.append({
                         "agent": agent_name,
                         "status": "failed",
@@ -71,7 +78,9 @@ def make_agent_node(agent_name: str, agent_function):
                         "execution_log": logs,
                         "current_agent": agent_name,
                         "status": "error",
-                        "error": f"{agent_name} failed: {str(exc)}"
+                        "error": (
+                            f"{agent_name} failed: {str(exc)}"
+                        )
                     }
 
         return {
@@ -82,6 +91,10 @@ def make_agent_node(agent_name: str, agent_function):
     return agent_node
 
 
+# ----------------------------------
+# Conditional Routing
+# ----------------------------------
+
 def route_after_agent(state: ResearchState):
 
     if state.get("status") == "error":
@@ -89,6 +102,10 @@ def route_after_agent(state: ResearchState):
 
     return "continue"
 
+
+# ----------------------------------
+# Agent Configuration
+# ----------------------------------
 
 workflow = StateGraph(ResearchState)
 
@@ -104,12 +121,22 @@ agent_functions = {
 
 agent_order = list(agent_functions.keys())
 
+
+# ----------------------------------
+# Register Nodes
+# ----------------------------------
+
 for name, function in agent_functions.items():
 
     workflow.add_node(
         name,
         make_agent_node(name, function)
     )
+
+
+# ----------------------------------
+# Workflow Edges
+# ----------------------------------
 
 workflow.add_edge(START, "planning")
 
@@ -130,10 +157,23 @@ for index, name in enumerate(agent_order):
         }
     )
 
+
+# ----------------------------------
+# Compile Graph
+# ----------------------------------
+
 research_graph = workflow.compile()
 
 
-def run_langgraph_workflow(topic: str, user_id: int):
+# ----------------------------------
+# Run LangGraph Workflow
+# ----------------------------------
+
+def run_langgraph_workflow(
+    topic: str,
+    user_id: int
+):
+
     topic = topic.strip()
 
     if len(topic) < 3:
@@ -141,49 +181,81 @@ def run_langgraph_workflow(topic: str, user_id: int):
             "Research topic must contain at least 3 characters"
         )
 
-    initial_state: ResearchState = {
-    "user_id": user_id,
-    "topic": topic,
-    "results": {},
-    "execution_log": [],
-    "current_agent": "",
-    "status": "running",
-    "error": ""
-}
+    if not user_id:
+        raise ValueError("Valid user_id is required")
 
+    initial_state: ResearchState = {
+
+        "user_id": user_id,
+
+        "topic": topic,
+
+        "results": {},
+
+        "execution_log": [],
+
+        "current_agent": "",
+
+        "status": "running",
+
+        "error": ""
+    }
+
+    # Execute workflow
     final_state = research_graph.invoke(initial_state)
 
     results = final_state.get("results", {})
+
     error = final_state.get("error", "")
 
+    execution_log = final_state.get(
+        "execution_log", []
+    )
+
+    # Determine status
     status = (
         "failed" if error
         else "completed" if len(results) == 7
         else "incomplete"
     )
 
-    execution_log = final_state.get("execution_log", [])
-
+    # Save workflow history
     run_id = save_workflow_run(
-    user_id=user_id,
-    topic=topic,
-    status=status,
-    total_agents=7,
-    completed_agents=len(results),
-    error=error,
-    results=results
-)
+
+        user_id=user_id,
+
+        topic=topic,
+
+        status=status,
+
+        total_agents=7,
+
+        completed_agents=len(results),
+
+        error=error,
+
+        results=results
+    )
 
     return {
+
         "run_id": run_id,
+
         "status": status,
+
         "topic": topic,
+
         "total_agents": 7,
+
         "completed_agents": len(results),
+
         "current_agent": final_state.get(
             "current_agent", ""
         ),
+
         "error": error,
+
         "execution_log": execution_log,
+
         "results": results
     }
