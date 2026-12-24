@@ -1,132 +1,211 @@
 
+from typing import Any
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, START, END
 
-from app.workflows.langgraph_workflow import (
-    run_langgraph_workflow
-)
+from app.workflows.research_state import ResearchState
 
-from app.services.workflow_service import (
-    get_workflow_history,
-    get_workflow_by_id
-)
+from app.agents.planning_agent import run_planning_agent
+from app.agents.literature_agent import run_literature_agent
+from app.agents.analysis_agent import run_analysis_agent
+from app.agents.writing_agent import run_writing_agent
+from app.agents.citation_agent import run_citation_agent
+from app.agents.validation_agent import run_validation_agent
+from app.agents.report_agent import run_report_agent
 
-from app.services.research_service import save_research
-
-
-router = APIRouter()
-
-
-# ----------------------------------
-# Request Schema
-# ----------------------------------
-
-class LangGraphRequest(BaseModel):
-
-    topic: str = Field(
-        min_length=3,
-        max_length=500
-    )
-
-    user_id: int = Field(
-        gt=0
-    )
+from app.services.workflow_service import save_workflow_run
 
 
-# ----------------------------------
-# Run Research Workflow
-# ----------------------------------
+AGENT_FUNCTIONS = {
+    "planning": run_planning_agent,
+    "literature": run_literature_agent,
+    "analysis": run_analysis_agent,
+    "writing": run_writing_agent,
+    "citation": run_citation_agent,
+    "validation": run_validation_agent,
+    "report": run_report_agent
+}
 
-@router.post("/run")
-def run_langgraph_research(request: LangGraphRequest):
-
-    try:
-
-        topic = request.topic.strip()
-
-        user_id = request.user_id
-
-        if not topic:
-
-            raise HTTPException(
-                status_code=400,
-                detail="Research topic cannot be empty"
-            )
-
-        # Pass both required arguments
-        result = run_langgraph_workflow(
-            topic=topic,
-            user_id=user_id
-        )
-
-        # Save research
-        save_research(topic)
-
-        return result
-
-    except HTTPException:
-        raise
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"LangGraph workflow failed: {str(exc)}"
-        )
+AGENT_ORDER = list(AGENT_FUNCTIONS.keys())
+TOTAL_AGENTS = len(AGENT_ORDER)
 
 
-# ----------------------------------
-# Workflow History
-# ----------------------------------
+def make_agent_node(agent_name: str, agent_function):
 
-@router.get("/history")
-def workflow_history():
+    def agent_node(state: ResearchState) -> dict[str, Any]:
 
-    try:
+        topic = state["topic"]
+        results = dict(state.get("results", {}))
+        logs = list(state.get("execution_log", []))
 
-        return {
-            "status": "success",
-            "history": get_workflow_history()
-        }
+        max_attempts = 2
 
-    except Exception as exc:
+        for attempt in range(1, max_attempts + 1):
 
-        raise HTTPException(
-            status_code=500,
-            detail=f"Unable to retrieve workflow history: {str(exc)}"
-        )
+            try:
 
+                if agent_name == "report":
+                    output = agent_function(topic, results)
+                else:
+                    output = agent_function(topic)
 
-# ----------------------------------
-# Workflow Details
-# ----------------------------------
+                results[agent_name] = output
 
-@router.get("/history/{run_id}")
-def workflow_details(run_id: int):
+                logs.append({
+                    "agent": agent_name,
+                    "status": "completed",
+                    "attempt": attempt,
+                    "timestamp": datetime.now(
+                        timezone.utc
+                    ).isoformat()
+                })
 
-    try:
+                return {
+                    "results": results,
+                    "execution_log": logs,
+                    "current_agent": agent_name,
+                    "status": "running",
+                    "error": ""
+                }
 
-        record = get_workflow_by_id(run_id)
+            except Exception as exc:
 
-        if record is None:
+                if attempt == max_attempts:
 
-            raise HTTPException(
-                status_code=404,
-                detail="Workflow run not found"
-            )
+                    logs.append({
+                        "agent": agent_name,
+                        "status": "failed",
+                        "attempt": attempt,
+                        "timestamp": datetime.now(
+                            timezone.utc
+                        ).isoformat(),
+                        "error": str(exc)
+                    })
+
+                    return {
+                        "execution_log": logs,
+                        "current_agent": agent_name,
+                        "status": "error",
+                        "error": f"{agent_name} failed: {str(exc)}"
+                    }
 
         return {
-            "status": "success",
-            "workflow": record
+            "status": "error",
+            "error": f"{agent_name} failed"
         }
 
-    except HTTPException:
-        raise
+    return agent_node
 
-    except Exception as exc:
 
-        raise HTTPException(
-            status_code=500,
-            detail=f"Unable to retrieve workflow details: {str(exc)}"
+def route_after_agent(state: ResearchState):
+
+    if state.get("status") == "error":
+        return "stop"
+
+    return "continue"
+
+
+# Build LangGraph
+
+workflow = StateGraph(ResearchState)
+
+for name, function in AGENT_FUNCTIONS.items():
+
+    workflow.add_node(
+        name,
+        make_agent_node(name, function)
+    )
+
+
+workflow.add_edge(START, AGENT_ORDER[0])
+
+for index, name in enumerate(AGENT_ORDER):
+
+    next_agent = (
+        AGENT_ORDER[index + 1]
+        if index + 1 < TOTAL_AGENTS
+        else END
+    )
+
+    workflow.add_conditional_edges(
+        name,
+        route_after_agent,
+        {
+            "continue": next_agent,
+            "stop": END
+        }
+    )
+
+
+research_graph = workflow.compile()
+
+
+# Execute workflow
+
+def run_langgraph_workflow(
+    topic: str,
+    user_id: int
+):
+
+    topic = topic.strip()
+
+    if len(topic) < 3:
+        raise ValueError(
+            "Research topic must contain at least 3 characters"
         )
+
+    if not user_id:
+        raise ValueError("Valid user_id is required")
+
+    initial_state: ResearchState = {
+
+        "user_id": user_id,
+        "topic": topic,
+        "results": {},
+        "execution_log": [],
+        "current_agent": "",
+        "status": "running",
+        "error": ""
+    }
+
+    final_state = research_graph.invoke(initial_state)
+
+    results = final_state.get("results", {})
+    error = final_state.get("error", "")
+
+    execution_log = final_state.get(
+        "execution_log", []
+    )
+
+    status = (
+        "failed" if error
+        else "completed" if len(results) == TOTAL_AGENTS
+        else "incomplete"
+    )
+
+    run_id = save_workflow_run(
+
+        user_id=user_id,
+        topic=topic,
+        status=status,
+        total_agents=TOTAL_AGENTS,
+        completed_agents=len(results),
+        error=error,
+        results=results
+    )
+
+    return {
+
+        "run_id": run_id,
+        "status": status,
+        "topic": topic,
+        "total_agents": TOTAL_AGENTS,
+        "completed_agents": len(results),
+        "current_agent": final_state.get(
+            "current_agent", ""
+        ),
+        "error": error,
+        "execution_log": execution_log,
+        "results": results
+    }
