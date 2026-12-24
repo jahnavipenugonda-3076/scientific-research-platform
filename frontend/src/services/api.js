@@ -62,7 +62,14 @@ export const getDatasets = async () => {
   const response = await api.get("/api/data/list");
   return response.data;
 };
+// -------------------------
+// Workflow History
+// -------------------------
 
+export const getWorkflowHistory = async () => {
+  const response = await api.get("/api/workflow/history");
+  return response.data;
+};
 export const uploadDataset = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
