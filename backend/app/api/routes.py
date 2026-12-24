@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+
+from fastapi import APIRouter, HTTPException, Depends
 
 from app.models.schemas import (
     HealthResponse,
@@ -14,12 +15,15 @@ from app.services.research_service import (
     get_all_research
 )
 
+from app.services.auth_service import get_current_user_id
+
+from app.workflows.research_workflow import run_research_workflow
+
 router = APIRouter()
 
 
 @router.get("/health", response_model=HealthResponse)
 def health_check():
-
     return HealthResponse(
         status="success",
         message="Scientific Research Platform Backend is running!",
@@ -28,8 +32,10 @@ def health_check():
 
 
 @router.post("/research", response_model=ResearchResponse)
-def start_research(request: ResearchRequest):
-
+def start_research(
+    request: ResearchRequest,
+    user_id: int = Depends(get_current_user_id)
+):
     topic = request.topic.strip()
 
     if not topic:
@@ -38,7 +44,7 @@ def start_research(request: ResearchRequest):
             detail="Research topic cannot be empty"
         )
 
-    saved_record = save_research(topic)
+    saved_record = save_research(topic, user_id)
 
     return ResearchResponse(
         id=saved_record["id"],
@@ -49,15 +55,17 @@ def start_research(request: ResearchRequest):
 
 
 @router.get("/research", response_model=list[ResearchRecord])
-def list_research():
+def list_research(
+    user_id: int = Depends(get_current_user_id)
+):
+    return get_all_research(user_id)
 
-    return get_all_research()
-
-from app.workflows.research_workflow import run_research_workflow
 
 @router.post("/agents/run")
-def run_all_agents(request: ResearchRequest):
-
+def run_all_agents(
+    request: ResearchRequest,
+    user_id: int = Depends(get_current_user_id)
+):
     topic = request.topic.strip()
 
     if not topic:
