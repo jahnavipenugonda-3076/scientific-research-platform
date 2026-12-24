@@ -2,8 +2,11 @@
 import axios from "axios";
 
 // Backend URL
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
+console.log("Connected Backend URL:", API_BASE_URL);
 
 const api = axios.create({
   baseURL: API_BASE_URL,
