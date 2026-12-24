@@ -25,6 +25,7 @@ app = FastAPI(
         "Research Collaboration Platform"
     ),
     lifespan=lifespan
+    app.include_router(langgraph_router)
 )
 
 
