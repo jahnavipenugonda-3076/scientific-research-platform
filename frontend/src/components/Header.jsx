@@ -23,15 +23,18 @@ function getUserDetails() {
 
   return {
     name:
-      localStorage.getItem(nameKey) ||
       localStorage.getItem("researcherName") ||
       user.name ||
       user.username ||
+      localStorage.getItem(nameKey) ||
       "Researcher",
 
     photo:
-      localStorage.getItem(photoKey) ||
       localStorage.getItem("researcherPhoto") ||
+      user.profile_photo ||
+      user.profilePhoto ||
+      user.photo ||
+      localStorage.getItem(photoKey) ||
       ""
   };
 }
