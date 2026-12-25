@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from "react";
-import { Bell, UserCircle } from "lucide-react";
+import { Bell, UserCircle, X } from "lucide-react";
 
 function getUserDetails() {
   let user = {};
@@ -24,18 +24,21 @@ function getUserDetails() {
   return {
     name:
       localStorage.getItem(nameKey) ||
+      localStorage.getItem("researcherName") ||
       user.name ||
       user.username ||
       "Researcher",
 
     photo:
       localStorage.getItem(photoKey) ||
+      localStorage.getItem("researcherPhoto") ||
       ""
   };
 }
 
 export default function Header() {
   const [user, setUser] = useState(getUserDetails);
+  const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
     const updateProfile = () => {
@@ -54,40 +57,72 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="header">
-
-      <div>
-        <h2>Scientific Research Workspace</h2>
-        <p>AI-powered research management</p>
-      </div>
-
-      <div className="header-actions">
-
-        <button
-          className="icon-button"
-          aria-label="Notifications"
-        >
-          <Bell size={20} />
-        </button>
-
-        <div className="profile">
-
-          {user.photo ? (
-            <img
-              src={user.photo}
-              alt="Profile"
-              className="profile-image"
-            />
-          ) : (
-            <UserCircle size={27} />
-          )}
-
-          <span>{user.name}</span>
-
+    <>
+      <header className="header">
+        <div>
+          <h2>Scientific Research Workspace</h2>
+          <p>AI-powered research management</p>
         </div>
 
-      </div>
+        <div className="header-actions">
+          <button
+            className="icon-button"
+            aria-label="Notifications"
+          >
+            <Bell size={20} />
+          </button>
 
-    </header>
+          <div className="profile">
+            {user.photo ? (
+              <button
+                type="button"
+                className="profile-photo-button"
+                onClick={() => setShowProfile(true)}
+                aria-label="View profile photo"
+              >
+                <img
+                  src={user.photo}
+                  alt="Profile"
+                  className="profile-image"
+                />
+              </button>
+            ) : (
+              <UserCircle size={27} />
+            )}
+
+            <span>{user.name}</span>
+          </div>
+        </div>
+      </header>
+
+      {showProfile && user.photo && (
+        <div
+          className="profile-modal-overlay"
+          onClick={() => setShowProfile(false)}
+        >
+          <div
+            className="profile-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="profile-modal-close"
+              onClick={() => setShowProfile(false)}
+              aria-label="Close profile photo"
+            >
+              <X size={22} />
+            </button>
+
+            <img
+              src={user.photo}
+              alt={`${user.name} profile`}
+              className="profile-large-image"
+            />
+
+            <h3>{user.name}</h3>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
