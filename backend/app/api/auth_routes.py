@@ -3,7 +3,6 @@ from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, EmailStr, Field
 
 from app.database.connection import get_connection
-
 from app.services.auth_service import (
     hash_password,
     verify_password,
@@ -25,13 +24,29 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    theme: str
+    notifications: bool
+
+
 class ProfilePhotoRequest(BaseModel):
     photo: str = Field(max_length=2_000_000)
 
 
+def get_user_data(user):
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "profile_photo": user["profile_photo"],
+        "theme": user["theme"] or "Light",
+        "notifications": bool(user["notifications"])
+    }
+
+
 @router.post("/register")
 def register(request: RegisterRequest):
-
     if len(request.password) < 8:
         raise HTTPException(
             status_code=400,
@@ -44,7 +59,7 @@ def register(request: RegisterRequest):
         cursor = connection.cursor()
 
         cursor.execute(
-            "SELECT id FROM users WHERE email = ?",
+            "SELECT id FROM users WHERE email = %s",
             (str(request.email).lower(),)
         )
 
@@ -57,7 +72,7 @@ def register(request: RegisterRequest):
         cursor.execute(
             """
             INSERT INTO users (name, email, password)
-            VALUES (?, ?, ?)
+            VALUES (%s, %s, %s)
             """,
             (
                 request.name.strip(),
@@ -79,14 +94,13 @@ def register(request: RegisterRequest):
 
 @router.post("/login")
 def login(request: LoginRequest):
-
     connection = get_connection()
 
     try:
         cursor = connection.cursor()
 
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
+            "SELECT * FROM users WHERE email = %s",
             (str(request.email).lower(),)
         )
 
@@ -109,12 +123,93 @@ def login(request: LoginRequest):
             "status": "success",
             "access_token": token,
             "token_type": "bearer",
-            "user": {
-                "id": user["id"],
-                "name": user["name"],
-                "email": user["email"],
-                "profile_photo": user["profile_photo"]
-            }
+            "user": get_user_data(user)
+        }
+
+    finally:
+        connection.close()
+
+
+@router.get("/profile")
+def get_profile(
+    user_id: int = Depends(get_current_user_id)
+):
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT * FROM users WHERE id = %s",
+            (user_id,)
+        )
+
+        user = cursor.fetchone()
+
+        if not user:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        return {
+            "status": "success",
+            "user": get_user_data(user)
+        }
+
+    finally:
+        connection.close()
+
+
+@router.put("/profile")
+def update_profile(
+    request: ProfileUpdateRequest,
+    user_id: int = Depends(get_current_user_id)
+):
+    if request.theme not in ["Light", "Dark"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid theme"
+        )
+
+    if not request.name.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Name cannot be empty"
+        )
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            UPDATE users
+            SET name = %s,
+                theme = %s,
+                notifications = %s
+            WHERE id = %s
+            """,
+            (
+                request.name.strip(),
+                request.theme,
+                int(request.notifications),
+                user_id
+            )
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        connection.commit()
+
+        return {
+            "status": "success",
+            "message": "Profile settings updated"
         }
 
     finally:
@@ -148,8 +243,8 @@ def update_profile_photo(
         cursor.execute(
             """
             UPDATE users
-            SET profile_photo = ?
-            WHERE id = ?
+            SET profile_photo = %s
+            WHERE id = %s
             """,
             (photo or None, user_id)
         )
