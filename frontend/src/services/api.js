@@ -1,12 +1,20 @@
 
 import axios from "axios";
 
+// ----------------------------------
 // Backend URL
+// ----------------------------------
+
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
+  import.meta.env.VITE_API_URL ||
+  "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
 console.log("Connected Backend URL:", API_BASE_URL);
+
+// ----------------------------------
+// Axios Instance
+// ----------------------------------
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -15,19 +23,27 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
-// Automatically attach login token to every API request
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+// ----------------------------------
+// Authentication Token
+// ----------------------------------
 
-  return config;
-});
-// -------------------------
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token");
+
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// ----------------------------------
 // Backend Connection
-// -------------------------
+// ----------------------------------
 
 export const checkBackend = async () => {
   try {
@@ -41,58 +57,47 @@ export const checkBackend = async () => {
   } catch (error) {
     return {
       connected: false,
-      message: error.message,
+      message:
+        error.response?.data?.detail ||
+        error.message ||
+        "Backend connection failed",
     };
   }
 };
 
-// -------------------------
-// Research
-// -------------------------
+// ----------------------------------
+// Authentication APIs
+// ----------------------------------
 
-export const runResearch = async (topic) => {
-  const response = await api.post("/api/langgraph/run", {
-    topic,
-    user_id: Number(localStorage.getItem("userId")),
-  });
+export const registerUser = async (userData) => {
+  const response = await api.post("/api/register", userData);
   return response.data;
 };
 
-// -------------------------
-// LangGraph
-// -------------------------
-
-export const runLangGraphResearch = async (topic, userId) => {
-  const response = await api.post("/api/langgraph/run", {
-    topic,
-    user_id: userId,
-  });
-
+export const loginUser = async (credentials) => {
+  const response = await api.post("/api/login", credentials);
   return response.data;
 };
 
-// -------------------------
-// Dataset Management
-// -------------------------
-
-export const getDatasets = async () => {
-  const response = await api.get("/api/data/list");
+export const getProfile = async () => {
+  const response = await api.get("/api/profile");
   return response.data;
 };
-// -------------------------
 
-// -------------------------
-// Workflow History
-// -------------------------
-
-// -------------------------
-// Workflow History
-// -------------------------
-
-export const getWorkflowHistory = async () => {
-  const response = await api.get("/api/langgraph/history");
+export const updateProfile = async (profileData) => {
+  const response = await api.put("/api/profile", profileData);
   return response.data;
 };
+
+export const updateProfilePhoto = async (photoData) => {
+  const response = await api.put("/api/profile-photo", photoData);
+  return response.data;
+};
+
+// ----------------------------------
+// Scientific Data APIs
+// ----------------------------------
+
 export const uploadDataset = async (file) => {
   const formData = new FormData();
   formData.append("file", file);
@@ -107,6 +112,11 @@ export const uploadDataset = async (file) => {
     }
   );
 
+  return response.data;
+};
+
+export const getDatasets = async () => {
+  const response = await api.get("/api/data/list");
   return response.data;
 };
 
@@ -125,16 +135,59 @@ export const getCorrelation = async (datasetId) => {
 
   return response.data;
 };
-// -------------------------
-// Research List
-// -------------------------
 
-export const getResearchList = async () => {
-  const response = await api.get("/api/research");
+// ----------------------------------
+// LangGraph Research APIs
+// ----------------------------------
+
+export const runResearch = async (topic) => {
+  const response = await api.post(
+    "/api/langgraph/run",
+    { topic }
+  );
+
   return response.data;
 };
-// -------------------------
-// Export
-// -------------------------
+
+export const runLangGraphResearch = async (topic, userId) => {
+  const response = await api.post(
+    "/api/langgraph/run",
+    { topic }
+  );
+
+  return response.data;
+};
+
+// ----------------------------------
+// Research Results / History
+// ----------------------------------
+
+export const getResearchList = async () => {
+  const response = await api.get(
+    "/api/langgraph/history"
+  );
+
+  return response.data;
+};
+
+export const getWorkflowHistory = async () => {
+  const response = await api.get(
+    "/api/langgraph/history"
+  );
+
+  return response.data;
+};
+
+export const getWorkflowDetails = async (runId) => {
+  const response = await api.get(
+    `/api/langgraph/history/${runId}`
+  );
+
+  return response.data;
+};
+
+// ----------------------------------
+// Export Axios Instance
+// ----------------------------------
 
 export default api;
