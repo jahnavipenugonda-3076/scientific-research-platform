@@ -1,30 +1,49 @@
 
-
 import { useState, useEffect } from "react";
 import { Bell, UserCircle } from "lucide-react";
 
+function getUserDetails() {
+  let user = {};
+
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "{}");
+  } catch {
+    user = {};
+  }
+
+  return {
+    name:
+      localStorage.getItem("researcherName") ||
+      user.name ||
+      user.username ||
+      "Researcher",
+
+    photo:
+      user.profileImage ||
+      user.profile_image ||
+      user.avatar ||
+      user.photo ||
+      localStorage.getItem("researcherPhoto") ||
+      ""
+  };
+}
+
 export default function Header() {
-  const [name, setName] = useState(
-    localStorage.getItem("researcherName") ||
-    JSON.parse(localStorage.getItem("user") || "{}").name ||
-    "Researcher"
-  );
+  const [user, setUser] = useState(getUserDetails);
 
   useEffect(() => {
-    const updateName = () => {
-      setName(
-        localStorage.getItem("researcherName") ||
-        JSON.parse(localStorage.getItem("user") || "{}").name ||
-        "Researcher"
-      );
+    const updateProfile = () => {
+      setUser(getUserDetails());
     };
 
-    window.addEventListener("storage", updateName);
-    window.addEventListener("researcherNameChanged", updateName);
+    window.addEventListener("storage", updateProfile);
+    window.addEventListener("researcherNameChanged", updateProfile);
+    window.addEventListener("profileUpdated", updateProfile);
 
     return () => {
-      window.removeEventListener("storage", updateName);
-      window.removeEventListener("researcherNameChanged", updateName);
+      window.removeEventListener("storage", updateProfile);
+      window.removeEventListener("researcherNameChanged", updateProfile);
+      window.removeEventListener("profileUpdated", updateProfile);
     };
   }, []);
 
@@ -41,8 +60,17 @@ export default function Header() {
         </button>
 
         <div className="profile">
-          <UserCircle size={27} />
-          <span>{name}</span>
+          {user.photo ? (
+            <img
+              src={user.photo}
+              alt="Profile"
+              className="profile-image"
+            />
+          ) : (
+            <UserCircle size={27} />
+          )}
+
+          <span>{user.name}</span>
         </div>
       </div>
     </header>
