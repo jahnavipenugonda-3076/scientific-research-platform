@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import api from "../services/api.js";
 
 // Compress selected image before uploading.
-// Keeps the final image below approximately 1.2 MB.
 const compressImage = (file) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -35,10 +34,8 @@ const compressImage = (file) => {
           return;
         }
 
-        // White background for transparent images.
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, width, height);
-
         context.drawImage(image, 0, 0, width, height);
 
         let quality = 0.85;
@@ -53,7 +50,9 @@ const compressImage = (file) => {
         }
 
         if (output.length * 0.75 > 1.3 * 1024 * 1024) {
-          reject(new Error("Image is too large even after compression."));
+          reject(
+            new Error("Image is too large even after compression.")
+          );
           return;
         }
 
@@ -75,6 +74,72 @@ const compressImage = (file) => {
   });
 };
 
+// Update profile information in localStorage.
+const syncUserDetails = (user, updatedName, updatedPhoto) => {
+  let existingUser = {};
+
+  try {
+    existingUser = JSON.parse(
+      localStorage.getItem("user") || "{}"
+    );
+  } catch {
+    existingUser = {};
+  }
+
+  const updatedUser = {
+    ...existingUser,
+    ...user,
+    name: updatedName || user?.name || existingUser.name,
+    profile_photo:
+      updatedPhoto ||
+      user?.profile_photo ||
+      existingUser.profile_photo ||
+      ""
+  };
+
+  localStorage.setItem("user", JSON.stringify(updatedUser));
+
+  if (updatedUser.name) {
+    localStorage.setItem("researcherName", updatedUser.name);
+
+    const identity =
+      updatedUser.id ||
+      updatedUser.email ||
+      updatedUser.username;
+
+    if (identity) {
+      localStorage.setItem(
+        `researcherName_${identity}`,
+        updatedUser.name
+      );
+    }
+  }
+
+  if (updatedUser.profile_photo) {
+    localStorage.setItem(
+      "researcherPhoto",
+      updatedUser.profile_photo
+    );
+
+    const identity =
+      updatedUser.id ||
+      updatedUser.email ||
+      updatedUser.username;
+
+    if (identity) {
+      localStorage.setItem(
+        `researcherPhoto_${identity}`,
+        updatedUser.profile_photo
+      );
+    }
+  }
+
+  window.dispatchEvent(new Event("researcherNameChanged"));
+  window.dispatchEvent(new Event("profileUpdated"));
+
+  return updatedUser;
+};
+
 export default function SettingsPage() {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState("Light");
@@ -86,7 +151,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load account settings
+  // Load account settings.
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -98,14 +163,12 @@ export default function SettingsPage() {
         setNotifications(user.notifications ?? true);
         setProfilePhoto(user.profile_photo || "");
 
-        localStorage.setItem("user", JSON.stringify(user));
+        syncUserDetails(user, user.name, user.profile_photo);
 
         document.documentElement.setAttribute(
           "data-theme",
           (user.theme || "Light").toLowerCase()
         );
-
-        window.dispatchEvent(new Event("researcherNameChanged"));
       } catch (error) {
         console.error("PROFILE LOAD ERROR:", error);
 
@@ -121,7 +184,7 @@ export default function SettingsPage() {
     loadProfile();
   }, []);
 
-  // Select profile photo
+  // Select profile photo.
   const handlePhotoSelect = (event) => {
     const file = event.target.files?.[0];
 
@@ -139,7 +202,6 @@ export default function SettingsPage() {
       return;
     }
 
-    // Allow original image up to 10 MB.
     if (file.size > 10 * 1024 * 1024) {
       setMessage("Please select an image smaller than 10 MB.");
       event.target.value = "";
@@ -150,7 +212,7 @@ export default function SettingsPage() {
     setMessage("Image selected. Click Upload Photo to continue.");
   };
 
-  // Upload compressed profile photo
+  // Upload compressed profile photo.
   const handlePhotoUpload = async () => {
     if (!selectedFile) {
       setMessage("Please choose a photo first.");
@@ -167,15 +229,17 @@ export default function SettingsPage() {
         photo
       });
 
-      setProfilePhoto(photo);
-      setSelectedFile(null);
-
       const response = await api.get("/api/auth/profile");
       const user = response.data.user;
 
-      localStorage.setItem("user", JSON.stringify(user));
+      setProfilePhoto(user.profile_photo || photo);
+      setSelectedFile(null);
 
-      window.dispatchEvent(new Event("researcherNameChanged"));
+      syncUserDetails(
+        user,
+        user.name || name,
+        user.profile_photo || photo
+      );
 
       setMessage("Profile photo updated successfully.");
     } catch (error) {
@@ -191,7 +255,7 @@ export default function SettingsPage() {
     }
   };
 
-  // Save name, theme and notification preferences
+  // Save name, theme and notification preferences.
   const handleSaveSettings = async () => {
     if (!name.trim()) {
       setMessage("Please enter your researcher name.");
@@ -202,8 +266,10 @@ export default function SettingsPage() {
       setSaving(true);
       setMessage("");
 
+      const updatedName = name.trim();
+
       await api.put("/api/auth/profile", {
-        name: name.trim(),
+        name: updatedName,
         theme,
         notifications
       });
@@ -216,10 +282,20 @@ export default function SettingsPage() {
       const response = await api.get("/api/auth/profile");
       const user = response.data.user;
 
-      localStorage.setItem("user", JSON.stringify(user));
+      const finalUser = {
+        ...user,
+        name: updatedName,
+        theme,
+        notifications
+      };
 
-      window.dispatchEvent(new Event("researcherNameChanged"));
+      syncUserDetails(
+        finalUser,
+        updatedName,
+        finalUser.profile_photo
+      );
 
+      setName(updatedName);
       setMessage("Settings saved successfully.");
     } catch (error) {
       console.error("SETTINGS SAVE ERROR:", error);
@@ -288,12 +364,13 @@ export default function SettingsPage() {
           onChange={handlePhotoSelect}
         />
 
-        <p>Maximum selected image size: 10 MB. Images are automatically compressed before upload.</p>
+        <p>
+          Maximum selected image size: 10 MB.
+          Images are automatically compressed before upload.
+        </p>
 
         {selectedFile && (
-          <p>
-            Selected: {selectedFile.name}
-          </p>
+          <p>Selected: {selectedFile.name}</p>
         )}
 
         <button
@@ -304,7 +381,8 @@ export default function SettingsPage() {
           {saving ? "Uploading..." : "Upload Photo"}
         </button>
 
-        <br /><br />
+        <br />
+        <br />
 
         <label>Researcher Name</label>
 
