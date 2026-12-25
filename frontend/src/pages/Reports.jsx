@@ -1,5 +1,4 @@
 
-
 import { useEffect, useState } from "react";
 import { getResearchList } from "../services/api";
 import {
@@ -15,146 +14,170 @@ export default function Reports() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    getResearchList()
-      .then((data) => {
-        const list = Array.isArray(data)
-          ? data
-          : data.value || [];
+  // Load research workflow records
+  const loadResearch = async () => {
+    setLoading(true);
+    setError("");
 
-        setRecords(list);
-      })
-      .catch(() => {
-        setError("Unable to load research records.");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    try {
+      const response = await getResearchList();
+
+      const list = Array.isArray(response)
+        ? response
+        : response?.history || [];
+
+      setRecords(list);
+
+    } catch (err) {
+      console.error("Research records error:", err);
+
+      setError(
+        err.response?.data?.detail ||
+        "Unable to load research records."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadResearch();
   }, []);
 
   // Find selected research
   const getSelectedResearch = () => {
     return records.find(
-      (record) => String(record.id) === selected
+      (record) =>
+        String(record.id) === selected
     );
   };
-  const handleDownloadError = (error) => {
-  console.error("Report download error:", error);
-  setError("Report download failed. Please check console.");
-};
-  // Download TXT Report
-  const downloadReport = () => {
-  try {
-    const item = getSelectedResearch();
 
-    if (!item) {
-      setError("Please select a research topic first.");
-      return;
-    }
+  // Generate complete report text
+  const generateReportText = (item) => {
+    const outputs = Object.entries(
+      item.results || {}
+    )
+      .map(([name, output]) => {
+        return `
+${name.toUpperCase()}
 
-    const report = `
+${typeof output === "string"
+  ? output
+  : JSON.stringify(output, null, 2)}
+`;
+      })
+      .join("\n");
+
+    return `
 SCIENTIFIC RESEARCH PLATFORM
 RESEARCH REPORT
+
+================================
 
 Research ID: ${item.id}
 Research Topic: ${item.topic}
 Status: ${item.status}
+Completed Agents: ${item.completed_agents}/${item.total_agents}
 Created At: ${item.created_at || "Not available"}
 
-This report contains research submission metadata.
+================================
+
+AI WORKFLOW AGENT OUTPUTS
+
+${outputs || "Agent outputs are not available."}
+
+================================
+
+Note:
+This report contains AI-generated workflow outputs.
+Please independently verify scientific claims and references.
 `;
+  };
 
-    const blob = new Blob([report], {
-      type: "text/plain;charset=utf-8"
-    });
+  // Download TXT Report
+  const downloadReport = () => {
+    try {
+      const item = getSelectedResearch();
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+      if (!item) {
+        setError("Please select a research topic first.");
+        return;
+      }
 
-    link.href = url;
-    link.download = `research-report-${item.id}.txt`;
+      const report = generateReportText(item);
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+      const blob = new Blob(
+        [report],
+        { type: "text/plain;charset=utf-8" }
+      );
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setError("");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
 
-  } catch (error) {
-    handleDownloadError(error);
-  }
-};
+      link.href = url;
+      link.download = `research-report-${item.id}.txt`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
+
+      setError("");
+
+    } catch (err) {
+      console.error("TXT download error:", err);
+      setError("TXT report download failed.");
+    }
+  };
 
   // Download PDF Report
   const downloadPDF = () => {
-    const item = getSelectedResearch();
+    try {
+      const item = getSelectedResearch();
 
-    if (!item) return;
+      if (!item) {
+        setError("Please select a research topic first.");
+        return;
+      }
 
-    const doc = new jsPDF();
+      const doc = new jsPDF();
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(20);
+      const report = generateReportText(item);
 
-    doc.text(
-      "Scientific Research Platform",
-      20,
-      20
-    );
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
 
-    doc.setFontSize(15);
+      const lines = doc.splitTextToSize(
+        report,
+        170
+      );
 
-    doc.text("Research Report", 20, 35);
+      let y = 20;
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(12);
+      lines.forEach((line) => {
+        if (y > 280) {
+          doc.addPage();
+          y = 20;
+        }
 
-    doc.text(
-      `Research ID: ${item.id}`,
-      20,
-      55
-    );
+        doc.text(line, 20, y);
+        y += 6;
+      });
 
-    const topicLines = doc.splitTextToSize(
-      `Research Topic: ${item.topic}`,
-      170
-    );
+      doc.save(`research-report-${item.id}.pdf`);
 
-    doc.text(topicLines, 20, 70);
+      setError("");
 
-    let currentY = 70 + topicLines.length * 7 + 10;
-
-    doc.text(
-      `Status: ${item.status}`,
-      20,
-      currentY
-    );
-
-    currentY += 15;
-
-    doc.text(
-      `Created At: ${item.created_at || "Not available"}`,
-      20,
-      currentY
-    );
-
-    currentY += 20;
-
-    const noteLines = doc.splitTextToSize(
-      "Note: This report contains research submission metadata, not verified scientific findings.",
-      170
-    );
-
-    if (currentY + noteLines.length * 7 > 270) {
-      doc.addPage();
-      currentY = 25;
+    } catch (err) {
+      console.error("PDF download error:", err);
+      setError("PDF report download failed.");
     }
-
-    doc.text(noteLines, 20, currentY);
-
-    doc.save(`research-report-${item.id}.pdf`);
   };
+
+  const selectedResearch = getSelectedResearch();
 
   return (
     <div className="page">
@@ -194,31 +217,41 @@ This report contains research submission metadata.
                 key={item.id}
                 value={String(item.id)}
               >
-                {item.topic}
+                Run #{item.id} - {item.topic}
               </option>
             ))}
           </select>
         )}
 
-        {selected && (
+        {selectedResearch && (
           <div className="report-preview">
             <h3>Selected Research Details</h3>
 
             <p>
               <strong>Research ID:</strong>{" "}
-              {getSelectedResearch()?.id}
+              {selectedResearch.id}
             </p>
 
             <p>
               <strong>Topic:</strong>{" "}
-              {getSelectedResearch()?.topic}
+              {selectedResearch.topic}
             </p>
 
             <p>
               <strong>Status:</strong>{" "}
-              {getSelectedResearch()?.status}
+              {selectedResearch.status}
+            </p>
+
+            <p>
+              <strong>Completed Agents:</strong>{" "}
+              {selectedResearch.completed_agents}/
+              {selectedResearch.total_agents}
             </p>
           </div>
+        )}
+
+        {error && (
+          <p className="error">{error}</p>
         )}
 
         <div className="report-actions">
@@ -226,7 +259,7 @@ This report contains research submission metadata.
           <button
             className="primary-button"
             onClick={downloadReport}
-            disabled={!selected || loading}
+            disabled={!selectedResearch || loading}
           >
             <Download size={18} />
             Download TXT Report
@@ -235,7 +268,7 @@ This report contains research submission metadata.
           <button
             className="primary-button"
             onClick={downloadPDF}
-            disabled={!selected || loading}
+            disabled={!selectedResearch || loading}
           >
             <FileDown size={18} />
             Download PDF Report
