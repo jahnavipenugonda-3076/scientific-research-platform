@@ -15,7 +15,16 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+// Automatically attach login token to every API request
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
 
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
 // -------------------------
 // Backend Connection
 // -------------------------
