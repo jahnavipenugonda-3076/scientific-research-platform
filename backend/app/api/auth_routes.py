@@ -1,11 +1,14 @@
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr
+from fastapi import APIRouter, HTTPException, Depends
+from pydantic import BaseModel, EmailStr, Field
+
 from app.database.connection import get_connection
+
 from app.services.auth_service import (
     hash_password,
     verify_password,
-    create_access_token
+    create_access_token,
+    get_current_user_id
 )
 
 router = APIRouter()
@@ -20,6 +23,10 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class ProfilePhotoRequest(BaseModel):
+    photo: str = Field(max_length=2_000_000)
 
 
 @router.post("/register")
@@ -105,8 +112,59 @@ def login(request: LoginRequest):
             "user": {
                 "id": user["id"],
                 "name": user["name"],
-                "email": user["email"]
+                "email": user["email"],
+                "profile_photo": user["profile_photo"]
             }
+        }
+
+    finally:
+        connection.close()
+
+
+@router.put("/profile-photo")
+def update_profile_photo(
+    request: ProfilePhotoRequest,
+    user_id: int = Depends(get_current_user_id)
+):
+    photo = request.photo.strip()
+
+    allowed_prefixes = (
+        "data:image/jpeg;base64,",
+        "data:image/png;base64,",
+        "data:image/webp;base64,"
+    )
+
+    if photo and not photo.startswith(allowed_prefixes):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a valid JPEG, PNG, or WebP image."
+        )
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            UPDATE users
+            SET profile_photo = ?
+            WHERE id = ?
+            """,
+            (photo or None, user_id)
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found"
+            )
+
+        connection.commit()
+
+        return {
+            "status": "success",
+            "message": "Profile photo updated successfully"
         }
 
     finally:
