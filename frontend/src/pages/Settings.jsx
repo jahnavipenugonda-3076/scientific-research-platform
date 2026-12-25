@@ -2,7 +2,14 @@
 import { useEffect, useState } from "react";
 import api from "../services/api.js";
 
-// Compress selected image before uploading.
+const getProfileData = (response) => {
+  return response.data?.user || response.data || {};
+};
+
+const getIdentity = (user) => {
+  return user?.id || user?.email || user?.username || "";
+};
+
 const compressImage = (file) => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -50,38 +57,28 @@ const compressImage = (file) => {
         }
 
         if (output.length * 0.75 > 1.3 * 1024 * 1024) {
-          reject(
-            new Error("Image is too large even after compression.")
-          );
+          reject(new Error("Image is too large even after compression."));
           return;
         }
 
         resolve(output);
       };
 
-      image.onerror = () => {
-        reject(new Error("Unable to process selected image."));
-      };
-
+      image.onerror = () => reject(new Error("Unable to process image."));
       image.src = reader.result;
     };
 
-    reader.onerror = () => {
-      reject(new Error("Unable to read selected image."));
-    };
-
+    reader.onerror = () => reject(new Error("Unable to read image."));
     reader.readAsDataURL(file);
   });
 };
 
-// Update profile information in localStorage.
+// Sync only the currently logged-in account.
 const syncUserDetails = (user, updatedName, updatedPhoto) => {
   let existingUser = {};
 
   try {
-    existingUser = JSON.parse(
-      localStorage.getItem("user") || "{}"
-    );
+    existingUser = JSON.parse(localStorage.getItem("user") || "{}");
   } catch {
     existingUser = {};
   }
@@ -89,44 +86,26 @@ const syncUserDetails = (user, updatedName, updatedPhoto) => {
   const updatedUser = {
     ...existingUser,
     ...user,
-    name: updatedName || user?.name || existingUser.name,
+    name: updatedName || user?.name || existingUser.name || "",
     profile_photo:
       updatedPhoto ||
       user?.profile_photo ||
+      user?.profilePhoto ||
       existingUser.profile_photo ||
       ""
   };
 
+  const identity = getIdentity(updatedUser);
+
   localStorage.setItem("user", JSON.stringify(updatedUser));
 
-  if (updatedUser.name) {
-    localStorage.setItem("researcherName", updatedUser.name);
-
-    const identity =
-      updatedUser.id ||
-      updatedUser.email ||
-      updatedUser.username;
-
-    if (identity) {
-      localStorage.setItem(
-        `researcherName_${identity}`,
-        updatedUser.name
-      );
-    }
-  }
-
-  if (updatedUser.profile_photo) {
+  if (identity) {
     localStorage.setItem(
-      "researcherPhoto",
-      updatedUser.profile_photo
+      `researcherName_${identity}`,
+      updatedUser.name
     );
 
-    const identity =
-      updatedUser.id ||
-      updatedUser.email ||
-      updatedUser.username;
-
-    if (identity) {
+    if (updatedUser.profile_photo) {
       localStorage.setItem(
         `researcherPhoto_${identity}`,
         updatedUser.profile_photo
@@ -151,19 +130,30 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load account settings.
+  // Load current account profile.
   useEffect(() => {
+    let active = true;
+
     const loadProfile = async () => {
       try {
         const response = await api.get("/api/auth/profile");
-        const user = response.data.user;
+        const user = getProfileData(response);
 
-        setName(user.name || "");
+        if (!active) return;
+
+        const currentName = user.name || user.username || "";
+        const currentPhoto =
+          user.profile_photo ||
+          user.profilePhoto ||
+          user.photo ||
+          "";
+
+        setName(currentName);
         setTheme(user.theme || "Light");
         setNotifications(user.notifications ?? true);
-        setProfilePhoto(user.profile_photo || "");
+        setProfilePhoto(currentPhoto);
 
-        syncUserDetails(user, user.name, user.profile_photo);
+        syncUserDetails(user, currentName, currentPhoto);
 
         document.documentElement.setAttribute(
           "data-theme",
@@ -172,19 +162,24 @@ export default function SettingsPage() {
       } catch (error) {
         console.error("PROFILE LOAD ERROR:", error);
 
-        setMessage(
-          error.response?.data?.detail ||
-          "Unable to load profile settings."
-        );
+        if (active) {
+          setMessage(
+            error.response?.data?.detail ||
+            "Unable to load profile settings."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     loadProfile();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Select profile photo.
   const handlePhotoSelect = (event) => {
     const file = event.target.files?.[0];
 
@@ -212,7 +207,7 @@ export default function SettingsPage() {
     setMessage("Image selected. Click Upload Photo to continue.");
   };
 
-  // Upload compressed profile photo.
+  // Upload profile photo.
   const handlePhotoUpload = async () => {
     if (!selectedFile) {
       setMessage("Please choose a photo first.");
@@ -225,21 +220,24 @@ export default function SettingsPage() {
 
       const photo = await compressImage(selectedFile);
 
-      await api.put("/api/auth/profile-photo", {
-        photo
-      });
+      await api.put("/api/auth/profile-photo", { photo });
 
       const response = await api.get("/api/auth/profile");
-      const user = response.data.user;
+      const user = getProfileData(response);
 
-      setProfilePhoto(user.profile_photo || photo);
+      const finalPhoto =
+        user.profile_photo ||
+        user.profilePhoto ||
+        user.photo ||
+        photo;
+
+      const finalName = user.name || name;
+
+      setProfilePhoto(finalPhoto);
+      setName(finalName);
       setSelectedFile(null);
 
-      syncUserDetails(
-        user,
-        user.name || name,
-        user.profile_photo || photo
-      );
+      syncUserDetails(user, finalName, finalPhoto);
 
       setMessage("Profile photo updated successfully.");
     } catch (error) {
@@ -255,7 +253,7 @@ export default function SettingsPage() {
     }
   };
 
-  // Save name, theme and notification preferences.
+  // Save name, theme and notifications.
   const handleSaveSettings = async () => {
     if (!name.trim()) {
       setMessage("Please enter your researcher name.");
@@ -280,7 +278,7 @@ export default function SettingsPage() {
       );
 
       const response = await api.get("/api/auth/profile");
-      const user = response.data.user;
+      const user = getProfileData(response);
 
       const finalUser = {
         ...user,
@@ -289,10 +287,18 @@ export default function SettingsPage() {
         notifications
       };
 
+      const finalPhoto =
+        user.profile_photo ||
+        user.profilePhoto ||
+        user.photo ||
+        profilePhoto;
+
+      setProfilePhoto(finalPhoto);
+
       syncUserDetails(
         finalUser,
         updatedName,
-        finalUser.profile_photo
+        finalPhoto
       );
 
       setName(updatedName);
@@ -302,6 +308,7 @@ export default function SettingsPage() {
 
       setMessage(
         error.response?.data?.detail ||
+        error.message ||
         "Unable to save settings."
       );
     } finally {
