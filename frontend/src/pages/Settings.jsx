@@ -1,188 +1,236 @@
 
-import { useState, useEffect } from "react";
-
-function getUserKey(prefix) {
-  try {
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
-    const identity = user.id || user.email || user.username;
-
-    return identity
-      ? `${prefix}_${identity}`
-      : prefix;
-  } catch {
-    return prefix;
-  }
-}
-
-function compressImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      const image = new Image();
-
-      image.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxSize = 512;
-
-        let width = image.width;
-        let height = image.height;
-
-        if (width > height && width > maxSize) {
-          height = Math.round(height * maxSize / width);
-          width = maxSize;
-        } else if (height > maxSize) {
-          width = Math.round(width * maxSize / height);
-          height = maxSize;
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-
-        const context = canvas.getContext("2d");
-        context.drawImage(image, 0, 0, width, height);
-
-        resolve(canvas.toDataURL("image/jpeg", 0.8));
-      };
-
-      image.onerror = reject;
-      image.src = event.target.result;
-    };
-
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+import { useEffect, useState } from "react";
+import api from "../services/api.js";
 
 export default function SettingsPage() {
-  const nameKey = getUserKey("researcherName");
-  const photoKey = getUserKey("researcherPhoto");
+  const [name, setName] = useState("");
+  const [theme, setTheme] = useState("Light");
+  const [notifications, setNotifications] = useState(true);
+  const [profilePhoto, setProfilePhoto] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
 
-  const [name, setName] = useState(
-    localStorage.getItem(nameKey) ||
-    JSON.parse(localStorage.getItem("user") || "{}").name ||
-    "Researcher"
-  );
-
-  const [photo, setPhoto] = useState(
-    localStorage.getItem(photoKey) || ""
-  );
-
-  const [theme, setTheme] = useState(
-    localStorage.getItem("researchTheme") || "Light"
-  );
-
-  const [notifications, setNotifications] = useState(
-    localStorage.getItem("researchNotifications") !== "false"
-  );
-
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
+  // Load account settings from backend
   useEffect(() => {
-    localStorage.setItem(nameKey, name);
-    localStorage.setItem("researchTheme", theme);
-    localStorage.setItem(
-      "researchNotifications",
-      String(notifications)
-    );
+    const loadProfile = async () => {
+      try {
+        const response = await api.get("/api/auth/profile");
+        const user = response.data.user;
 
-    window.dispatchEvent(new Event("researcherNameChanged"));
-  }, [name, theme, notifications, nameKey]);
+        setName(user.name || "");
+        setTheme(user.theme || "Light");
+        setNotifications(user.notifications ?? true);
+        setProfilePhoto(user.profile_photo || "");
 
-  useEffect(() => {
-    document.documentElement.setAttribute(
-      "data-theme",
-      theme.toLowerCase()
-    );
-  }, [theme]);
+        localStorage.setItem("user", JSON.stringify(user));
 
-  const handlePhotoUpload = async (event) => {
+        document.documentElement.setAttribute(
+          "data-theme",
+          (user.theme || "Light").toLowerCase()
+        );
+
+        window.dispatchEvent(new Event("researcherNameChanged"));
+      } catch (error) {
+        console.error("PROFILE LOAD ERROR:", error);
+        setMessage(
+          error.response?.data?.detail ||
+          "Unable to load profile settings."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
+  // Select profile photo
+  const handlePhotoSelect = (event) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setMessage("Please select an image file.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setMessage("Please select a JPG, PNG or WebP image.");
+      event.target.value = "";
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setMessage("Please select an image smaller than 5 MB.");
+    if (file.size > 1.4 * 1024 * 1024) {
+      setMessage("Please select an image smaller than 1.4 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setSelectedFile(file);
+    setMessage("");
+  };
+
+  // Upload profile photo to backend
+  const handlePhotoUpload = () => {
+    if (!selectedFile) {
+      setMessage("Please choose a photo first.");
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = async () => {
+      try {
+        setSaving(true);
+
+        const photo = reader.result;
+
+        await api.put("/api/auth/profile-photo", { photo });
+
+        setProfilePhoto(photo);
+        setSelectedFile(null);
+
+        const response = await api.get("/api/auth/profile");
+        localStorage.setItem(
+          "user",
+          JSON.stringify(response.data.user)
+        );
+
+        window.dispatchEvent(new Event("researcherNameChanged"));
+
+        setMessage("Profile photo updated successfully.");
+      } catch (error) {
+        console.error("PHOTO UPLOAD ERROR:", error);
+        setMessage(
+          error.response?.data?.detail ||
+          "Unable to upload profile photo."
+        );
+      } finally {
+        setSaving(false);
+      }
+    };
+
+    reader.onerror = () => {
+      setMessage("Unable to read the selected image.");
+      setSaving(false);
+    };
+
+    reader.readAsDataURL(selectedFile);
+  };
+
+  // Save name, theme and notification preferences
+  const handleSaveSettings = async () => {
+    if (!name.trim()) {
+      setMessage("Please enter your researcher name.");
       return;
     }
 
     try {
-      const compressedPhoto = await compressImage(file);
+      setSaving(true);
+      setMessage("");
 
-      localStorage.setItem(photoKey, compressedPhoto);
-      setPhoto(compressedPhoto);
+      await api.put("/api/auth/profile", {
+        name: name.trim(),
+        theme,
+        notifications
+      });
 
-      window.dispatchEvent(new Event("profileUpdated"));
-      setMessage("Profile photo updated successfully!");
-    } catch {
-      setMessage("Unable to upload photo. Please try again.");
+      document.documentElement.setAttribute(
+        "data-theme",
+        theme.toLowerCase()
+      );
+
+      const response = await api.get("/api/auth/profile");
+      const user = response.data.user;
+
+      localStorage.setItem("user", JSON.stringify(user));
+
+      window.dispatchEvent(new Event("researcherNameChanged"));
+
+      setMessage("Settings saved successfully.");
+    } catch (error) {
+      console.error("SETTINGS SAVE ERROR:", error);
+      setMessage(
+        error.response?.data?.detail ||
+        "Unable to save settings."
+      );
+    } finally {
+      setSaving(false);
     }
-
-    event.target.value = "";
   };
 
-  const removePhoto = () => {
-    localStorage.removeItem(photoKey);
-    setPhoto("");
-    window.dispatchEvent(new Event("profileUpdated"));
-    setMessage("Profile photo removed.");
-  };
+  if (loading) {
+    return (
+      <div className="page">
+        <h1>Settings</h1>
+        <p>Loading your account settings...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
       <h1>Settings</h1>
-      <p>Manage your research platform preferences.</p>
+      <p>Manage your account preferences.</p>
 
       <section className="panel">
         <h2>Profile Settings</h2>
 
-        <div className="profile-settings">
-          {photo ? (
+        <div style={{ marginBottom: "20px" }}>
+          {profilePhoto ? (
             <img
-              src={photo}
-              alt="Researcher Profile"
-              className="settings-profile-image"
+              src={profilePhoto}
+              alt="Profile"
+              style={{
+                width: "120px",
+                height: "120px",
+                borderRadius: "50%",
+                objectFit: "cover",
+                border: "2px solid #ddd"
+              }}
             />
           ) : (
-            <div className="settings-profile-placeholder">
+            <div
+              style={{
+                width: "120px",
+                height: "120px",
+                borderRadius: "50%",
+                background: "#e5e7eb",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center"
+              }}
+            >
               No Photo
             </div>
           )}
-
-          <div>
-            <label htmlFor="profilePhoto">
-              Profile Photo
-            </label>
-
-            <input
-              id="profilePhoto"
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-            />
-
-            {photo && (
-              <button type="button" onClick={removePhoto}>
-                Remove Photo
-              </button>
-            )}
-          </div>
         </div>
+
+        <label>Profile Photo</label>
+
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handlePhotoSelect}
+        />
+
+        <button
+          type="button"
+          onClick={handlePhotoUpload}
+          disabled={!selectedFile || saving}
+        >
+          {saving ? "Uploading..." : "Upload Photo"}
+        </button>
+
+        <br /><br />
 
         <label>Researcher Name</label>
 
         <input
+          type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Enter your name"
         />
-
-        {message && <p>{message}</p>}
       </section>
 
       <section className="panel">
@@ -194,8 +242,8 @@ export default function SettingsPage() {
           value={theme}
           onChange={(e) => setTheme(e.target.value)}
         >
-          <option>Light</option>
-          <option>Dark</option>
+          <option value="Light">Light</option>
+          <option value="Dark">Dark</option>
         </select>
       </section>
 
@@ -206,15 +254,25 @@ export default function SettingsPage() {
           <input
             type="checkbox"
             checked={notifications}
-            onChange={(e) =>
-              setNotifications(e.target.checked)
-            }
+            onChange={(e) => setNotifications(e.target.checked)}
           />
           Enable notifications
         </label>
       </section>
 
-      <p>Settings are saved in this browser.</p>
+      <button
+        type="button"
+        onClick={handleSaveSettings}
+        disabled={saving}
+      >
+        {saving ? "Saving..." : "Save Settings"}
+      </button>
+
+      {message && (
+        <p style={{ marginTop: "15px" }}>
+          {message}
+        </p>
+      )}
     </div>
   );
 }
