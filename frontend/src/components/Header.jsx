@@ -12,23 +12,26 @@ function getUserDetails() {
     user = {};
   }
 
-  const identity = user.id || user.email || user.username;
+  const identity =
+    user.id || user.email || user.username;
+
+  if (!identity) {
+    return { name: "Researcher", photo: "" };
+  }
 
   return {
-    name: identity
-      ? localStorage.getItem(`researcherName_${identity}`) ||
-        user.name ||
-        user.username ||
-        "Researcher"
-      : "Researcher",
+    name:
+      localStorage.getItem(`researcherName_${identity}`) ||
+      user.name ||
+      user.username ||
+      "Researcher",
 
-    photo: identity
-      ? localStorage.getItem(`researcherPhoto_${identity}`) ||
-        user.profile_photo ||
-        user.profilePhoto ||
-        user.photo ||
-        ""
-      : ""
+    photo:
+      localStorage.getItem(`researcherPhoto_${identity}`) ||
+      user.profile_photo ||
+      user.profilePhoto ||
+      user.photo ||
+      ""
   };
 }
 
@@ -45,11 +48,8 @@ export default function Header() {
 
         if (!active) return;
 
-        const profile = response.data;
-        const identity =
-          profile.id ||
-          profile.email ||
-          profile.username;
+        const profile =
+          response.data?.user || response.data || {};
 
         const name =
           profile.name ||
@@ -61,6 +61,36 @@ export default function Header() {
           profile.profilePhoto ||
           profile.photo ||
           "";
+
+        let storedUser = {};
+
+        try {
+          storedUser = JSON.parse(
+            localStorage.getItem("user") || "{}"
+          );
+        } catch {
+          storedUser = {};
+        }
+
+        const identity =
+          profile.id ||
+          profile.email ||
+          profile.username ||
+          storedUser.id ||
+          storedUser.email ||
+          storedUser.username;
+
+        const updatedUser = {
+          ...storedUser,
+          ...profile,
+          name,
+          profile_photo: photo
+        };
+
+        localStorage.setItem(
+          "user",
+          JSON.stringify(updatedUser)
+        );
 
         if (identity) {
           localStorage.setItem(
@@ -78,6 +108,8 @@ export default function Header() {
 
         setUser({ name, photo });
       } catch (error) {
+        console.error("HEADER PROFILE ERROR:", error);
+
         if (active) {
           setUser(getUserDetails());
         }
@@ -88,7 +120,6 @@ export default function Header() {
 
     const updateProfile = () => {
       setUser(getUserDetails());
-      loadProfile();
     };
 
     window.addEventListener("storage", updateProfile);
