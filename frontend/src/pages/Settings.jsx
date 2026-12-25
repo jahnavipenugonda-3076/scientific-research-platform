@@ -2,6 +2,79 @@
 import { useEffect, useState } from "react";
 import api from "../services/api.js";
 
+// Compress selected image before uploading.
+// Keeps the final image below approximately 1.2 MB.
+const compressImage = (file) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const image = new Image();
+
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+
+        let width = image.width;
+        let height = image.height;
+
+        const maxDimension = 1200;
+
+        if (width > maxDimension || height > maxDimension) {
+          const scale = maxDimension / Math.max(width, height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          reject(new Error("Image compression failed."));
+          return;
+        }
+
+        // White background for transparent images.
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, width, height);
+
+        context.drawImage(image, 0, 0, width, height);
+
+        let quality = 0.85;
+        let output = canvas.toDataURL("image/jpeg", quality);
+
+        while (
+          output.length * 0.75 > 1.2 * 1024 * 1024 &&
+          quality > 0.35
+        ) {
+          quality -= 0.1;
+          output = canvas.toDataURL("image/jpeg", quality);
+        }
+
+        if (output.length * 0.75 > 1.3 * 1024 * 1024) {
+          reject(new Error("Image is too large even after compression."));
+          return;
+        }
+
+        resolve(output);
+      };
+
+      image.onerror = () => {
+        reject(new Error("Unable to process selected image."));
+      };
+
+      image.src = reader.result;
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Unable to read selected image."));
+    };
+
+    reader.readAsDataURL(file);
+  });
+};
+
 export default function SettingsPage() {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState("Light");
@@ -13,7 +86,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load account settings from backend
+  // Load account settings
   useEffect(() => {
     const loadProfile = async () => {
       try {
@@ -35,6 +108,7 @@ export default function SettingsPage() {
         window.dispatchEvent(new Event("researcherNameChanged"));
       } catch (error) {
         console.error("PROFILE LOAD ERROR:", error);
+
         setMessage(
           error.response?.data?.detail ||
           "Unable to load profile settings."
@@ -53,68 +127,68 @@ export default function SettingsPage() {
 
     if (!file) return;
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
       setMessage("Please select a JPG, PNG or WebP image.");
       event.target.value = "";
       return;
     }
 
-    if (file.size > 1.4 * 1024 * 1024) {
-      setMessage("Please select an image smaller than 1.4 MB.");
+    // Allow original image up to 10 MB.
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage("Please select an image smaller than 10 MB.");
       event.target.value = "";
       return;
     }
 
     setSelectedFile(file);
-    setMessage("");
+    setMessage("Image selected. Click Upload Photo to continue.");
   };
 
-  // Upload profile photo to backend
-  const handlePhotoUpload = () => {
+  // Upload compressed profile photo
+  const handlePhotoUpload = async () => {
     if (!selectedFile) {
       setMessage("Please choose a photo first.");
       return;
     }
 
-    const reader = new FileReader();
+    try {
+      setSaving(true);
+      setMessage("Compressing and uploading photo...");
 
-    reader.onload = async () => {
-      try {
-        setSaving(true);
+      const photo = await compressImage(selectedFile);
 
-        const photo = reader.result;
+      await api.put("/api/auth/profile-photo", {
+        photo
+      });
 
-        await api.put("/api/auth/profile-photo", { photo });
+      setProfilePhoto(photo);
+      setSelectedFile(null);
 
-        setProfilePhoto(photo);
-        setSelectedFile(null);
+      const response = await api.get("/api/auth/profile");
+      const user = response.data.user;
 
-        const response = await api.get("/api/auth/profile");
-        localStorage.setItem(
-          "user",
-          JSON.stringify(response.data.user)
-        );
+      localStorage.setItem("user", JSON.stringify(user));
 
-        window.dispatchEvent(new Event("researcherNameChanged"));
+      window.dispatchEvent(new Event("researcherNameChanged"));
 
-        setMessage("Profile photo updated successfully.");
-      } catch (error) {
-        console.error("PHOTO UPLOAD ERROR:", error);
-        setMessage(
-          error.response?.data?.detail ||
-          "Unable to upload profile photo."
-        );
-      } finally {
-        setSaving(false);
-      }
-    };
+      setMessage("Profile photo updated successfully.");
+    } catch (error) {
+      console.error("PHOTO UPLOAD ERROR:", error);
 
-    reader.onerror = () => {
-      setMessage("Unable to read the selected image.");
+      setMessage(
+        error.response?.data?.detail ||
+        error.message ||
+        "Unable to upload profile photo."
+      );
+    } finally {
       setSaving(false);
-    };
-
-    reader.readAsDataURL(selectedFile);
+    }
   };
 
   // Save name, theme and notification preferences
@@ -149,6 +223,7 @@ export default function SettingsPage() {
       setMessage("Settings saved successfully.");
     } catch (error) {
       console.error("SETTINGS SAVE ERROR:", error);
+
       setMessage(
         error.response?.data?.detail ||
         "Unable to save settings."
@@ -212,6 +287,14 @@ export default function SettingsPage() {
           accept="image/jpeg,image/png,image/webp"
           onChange={handlePhotoSelect}
         />
+
+        <p>Maximum selected image size: 10 MB. Images are automatically compressed before upload.</p>
+
+        {selectedFile && (
+          <p>
+            Selected: {selectedFile.name}
+          </p>
+        )}
 
         <button
           type="button"
