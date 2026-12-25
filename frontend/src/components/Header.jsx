@@ -11,19 +11,25 @@ function getUserDetails() {
     user = {};
   }
 
+  const identity = user.id || user.email || user.username;
+
+  const nameKey = identity
+    ? `researcherName_${identity}`
+    : "researcherName";
+
+  const photoKey = identity
+    ? `researcherPhoto_${identity}`
+    : "researcherPhoto";
+
   return {
     name:
-      localStorage.getItem("researcherName") ||
+      localStorage.getItem(nameKey) ||
       user.name ||
       user.username ||
       "Researcher",
 
     photo:
-      user.profileImage ||
-      user.profile_image ||
-      user.avatar ||
-      user.photo ||
-      localStorage.getItem("researcherPhoto") ||
+      localStorage.getItem(photoKey) ||
       ""
   };
 }
@@ -49,17 +55,23 @@ export default function Header() {
 
   return (
     <header className="header">
+
       <div>
         <h2>Scientific Research Workspace</h2>
         <p>AI-powered research management</p>
       </div>
 
       <div className="header-actions">
-        <button className="icon-button" aria-label="Notifications">
+
+        <button
+          className="icon-button"
+          aria-label="Notifications"
+        >
           <Bell size={20} />
         </button>
 
         <div className="profile">
+
           {user.photo ? (
             <img
               src={user.photo}
@@ -71,8 +83,11 @@ export default function Header() {
           )}
 
           <span>{user.name}</span>
+
         </div>
+
       </div>
+
     </header>
   );
 }
