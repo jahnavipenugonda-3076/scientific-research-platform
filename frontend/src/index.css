@@ -1,4 +1,8 @@
 
+/* ================================
+   GLOBAL STYLES
+================================ */
+
 * {
   margin: 0;
   padding: 0;
@@ -9,7 +13,12 @@ body {
   font-family: Inter, Arial, sans-serif;
   background: #f5f7fb;
   color: #172033;
+  transition: background 0.25s ease, color 0.25s ease;
 }
+
+/* ================================
+   APP LAYOUT
+================================ */
 
 .app-layout {
   display: flex;
@@ -70,6 +79,10 @@ body {
   gap: 6px;
 }
 
+/* ================================
+   HEADER
+================================ */
+
 .main-area {
   flex: 1;
   min-width: 0;
@@ -77,6 +90,7 @@ body {
 
 .header {
   background: white;
+  color: #172033;
   padding: 20px 30px;
   display: flex;
   justify-content: space-between;
@@ -107,6 +121,10 @@ body {
   cursor: pointer;
 }
 
+/* ================================
+   PAGE
+================================ */
+
 .page {
   padding: 30px;
   max-width: 1500px;
@@ -123,6 +141,10 @@ body {
   margin-bottom: 25px;
 }
 
+/* ================================
+   DASHBOARD CARDS
+================================ */
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -133,6 +155,7 @@ body {
 .stat-card,
 .panel {
   background: white;
+  color: #172033;
   padding: 23px;
   border: 1px solid #e7ebf2;
   border-radius: 12px;
@@ -161,14 +184,13 @@ body {
   margin: 15px 0;
 }
 
-.research-form {
-  max-width: 750px;
-  display: grid;
-  gap: 15px;
-}
+/* ================================
+   INPUTS AND BUTTONS
+================================ */
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   padding: 13px;
   border: 1px solid #d7deea;
@@ -208,12 +230,22 @@ button {
   border: none;
 }
 
+.research-form {
+  max-width: 750px;
+  display: grid;
+  gap: 15px;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 20px;
 }
+
+/* ================================
+   TABLES
+================================ */
 
 .table-wrap {
   overflow-x: auto;
@@ -230,6 +262,10 @@ td {
   padding: 13px;
   border-bottom: 1px solid #edf0f5;
 }
+
+/* ================================
+   STATUS AND RESULTS
+================================ */
 
 .status {
   display: inline-block;
@@ -270,67 +306,9 @@ td {
   margin: 15px 0;
 }
 
-@media (max-width: 900px) {
-  .sidebar {
-    width: 190px;
-  }
-
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 600px) {
-  .app-layout {
-    display: block;
-  }
-
-  .sidebar {
-    width: 100%;
-    min-height: auto;
-  }
-
-  .sidebar nav {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .header {
-    padding: 15px;
-  }
-
-  .page {
-    padding: 18px;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-}
-[data-theme="dark"] {
-  background: #111827;
-  color: #f9fafb;
-}
-
-[data-theme="dark"] .main-area,
-[data-theme="dark"] .page {
-  background: #111827;
-  color: #f9fafb;
-}
-
-[data-theme="dark"] .panel,
-[data-theme="dark"] .stat-card {
-  background: #1f2937;
-  color: #f9fafb;
-  border-color: #374151;
-}
-
-[data-theme="dark"] input,
-[data-theme="dark"] textarea,
-[data-theme="dark"] select {
-  background: #374151;
-  color: white;
-  border-color: #4b5563;
-}
+/* ================================
+   PROFILE
+================================ */
 
 .profile {
   display: flex;
@@ -339,11 +317,20 @@ td {
 }
 
 .profile-image {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid #e5e7eb;
+}
+
+.profile-photo-button {
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  border-radius: 50%;
 }
 
 .profile-settings {
@@ -376,23 +363,6 @@ td {
   margin-top: 10px;
   padding: 8px 14px;
   cursor: pointer;
-}
-
-.profile-photo-button {
-  border: none;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  border-radius: 50%;
-}
-
-.profile-image {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid #e5e7eb;
 }
 
 .profile-modal-overlay {
@@ -439,4 +409,160 @@ td {
   border-radius: 50%;
   padding: 7px;
   cursor: pointer;
+}
+
+/* ================================
+   DARK THEME
+================================ */
+
+[data-theme="dark"] body,
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background: #111827;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .app-layout,
+html[data-theme="dark"] .main-area,
+html[data-theme="dark"] .page {
+  background: #111827;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .header {
+  background: #1f2937;
+  color: #f9fafb;
+  border-bottom-color: #374151;
+}
+
+html[data-theme="dark"] .header p,
+html[data-theme="dark"] .page > p,
+html[data-theme="dark"] .page-heading p {
+  color: #aab7c8;
+}
+
+html[data-theme="dark"] .icon-button {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .stat-card {
+  background: #1f2937;
+  color: #f9fafb;
+  border-color: #374151;
+}
+
+html[data-theme="dark"] .stat-card p {
+  color: #aab7c8;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  background: #374151;
+  color: #f9fafb;
+  border-color: #4b5563;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] select option {
+  background: #374151;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] th,
+html[data-theme="dark"] td {
+  border-bottom-color: #374151;
+  color: #e5e7eb;
+}
+
+html[data-theme="dark"] .agent-result {
+  background: #1f2937;
+  border-color: #374151;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .status {
+  background: #263b60;
+  color: #bfdbfe;
+}
+
+html[data-theme="dark"] .status.completed {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+html[data-theme="dark"] .status.failed {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+html[data-theme="dark"] .secondary-button {
+  background: #374151;
+  color: #dbeafe;
+}
+
+html[data-theme="dark"] .profile-modal {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .profile-modal h3 {
+  color: #f9fafb;
+}
+
+html[data-theme="dark"] .profile-modal-close {
+  background: #374151;
+  color: white;
+}
+
+html[data-theme="dark"] .settings-profile-placeholder {
+  background: #374151;
+  color: #f9fafb;
+}
+
+/* ================================
+   RESPONSIVE DESIGN
+================================ */
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 190px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .app-layout {
+    display: block;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+  }
+
+  .sidebar nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .header {
+    padding: 15px;
+  }
+
+  .page {
+    padding: 18px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
