@@ -51,10 +51,12 @@ export const checkBackend = async () => {
 // -------------------------
 
 export const runResearch = async (topic) => {
-  const response = await api.post("/api/research", { topic });
+  const response = await api.post("/api/langgraph/run", {
+    topic,
+    user_id: Number(localStorage.getItem("userId")),
+  });
   return response.data;
 };
-
 
 // -------------------------
 // LangGraph
