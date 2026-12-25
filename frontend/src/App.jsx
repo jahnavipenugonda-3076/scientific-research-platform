@@ -18,16 +18,26 @@ import Register from "./pages/Register.jsx";
 import "./index.css";
 
 export default function App() {
+  const isAuthenticated = Boolean(localStorage.getItem("token"));
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        {/* Website opening page */}
+        <Route
+          path="/"
+          element={<Navigate to="/register" replace />}
+        />
 
+        {/* Authentication pages */}
+        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Login />} />
+
+        {/* Protected application pages */}
         <Route
           path="/*"
           element={
-            localStorage.getItem("token") ? (
+            isAuthenticated ? (
               <div className="app-layout">
                 <Sidebar />
 
@@ -35,7 +45,7 @@ export default function App() {
                   <Header />
 
                   <Routes>
-                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/research" element={<Research />} />
                     <Route path="/agents" element={<Agents />} />
                     <Route path="/literature" element={<Literature />} />
@@ -43,6 +53,11 @@ export default function App() {
                     <Route path="/results" element={<Results />} />
                     <Route path="/reports" element={<Reports />} />
                     <Route path="/settings" element={<SettingsPage />} />
+
+                    <Route
+                      path="*"
+                      element={<Navigate to="/dashboard" replace />}
+                    />
                   </Routes>
                 </main>
               </div>
