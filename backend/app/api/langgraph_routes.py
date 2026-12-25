@@ -7,18 +7,20 @@ from app.services.workflow_service import (
     get_workflow_history,
     get_workflow_by_id
 )
+from app.services.auth_service import get_current_user_id
 
 router = APIRouter()
 
 
 class LangGraphRequest(BaseModel):
     topic: str = Field(min_length=3, max_length=500)
-    user_id: int = Field(gt=0)
 
 
 @router.post("/run")
-def run_langgraph_research(request: LangGraphRequest):
-
+def run_langgraph_research(
+    request: LangGraphRequest,
+    user_id: int = Depends(get_current_user_id)
+):
     try:
         topic = request.topic.strip()
 
@@ -30,7 +32,7 @@ def run_langgraph_research(request: LangGraphRequest):
 
         result = run_langgraph_workflow(
             topic=topic,
-            user_id=request.user_id
+            user_id=user_id
         )
 
         return {
@@ -50,12 +52,13 @@ def run_langgraph_research(request: LangGraphRequest):
 
 
 @router.get("/history")
-def workflow_history():
-
+def workflow_history(
+    user_id: int = Depends(get_current_user_id)
+):
     try:
         return {
             "status": "success",
-            "history": get_workflow_history()
+            "history": get_workflow_history(user_id)
         }
 
     except Exception as exc:
@@ -66,10 +69,12 @@ def workflow_history():
 
 
 @router.get("/history/{run_id}")
-def workflow_details(run_id: int):
-
+def workflow_details(
+    run_id: int,
+    user_id: int = Depends(get_current_user_id)
+):
     try:
-        record = get_workflow_by_id(run_id)
+        record = get_workflow_by_id(run_id, user_id)
 
         if record is None:
             raise HTTPException(
