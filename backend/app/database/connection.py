@@ -1,3 +1,4 @@
+
 import sqlite3
 from pathlib import Path
 
@@ -8,10 +9,11 @@ DATABASE_PATH = DATA_DIR / "research.db"
 
 def get_connection():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
-    return connection
 
+    return connection
 
 
 def initialize_database():
@@ -30,6 +32,18 @@ def initialize_database():
             )
         """)
 
+        # Add profile_photo to existing users table safely
+        cursor.execute("PRAGMA table_info(users)")
+        user_columns = [
+            row["name"] for row in cursor.fetchall()
+        ]
+
+        if "profile_photo" not in user_columns:
+            cursor.execute("""
+                ALTER TABLE users
+                ADD COLUMN profile_photo TEXT
+            """)
+
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS research (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,18 +56,18 @@ def initialize_database():
         """)
 
         cursor.execute("""
-    CREATE TABLE IF NOT EXISTS workflow_runs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        topic TEXT NOT NULL,
-        status TEXT NOT NULL,
-        total_agents INTEGER DEFAULT 0,
-        completed_agents INTEGER DEFAULT 0,
-        error TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY(user_id) REFERENCES users(id)
-    )
-""")
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                topic TEXT NOT NULL,
+                status TEXT NOT NULL,
+                total_agents INTEGER DEFAULT 0,
+                completed_agents INTEGER DEFAULT 0,
+                error TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
 
         connection.commit()
 
