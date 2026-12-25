@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { Bell, UserCircle, X } from "lucide-react";
+import api from "../services/api.js";
 
 function getUserDetails() {
   let user = {};
@@ -13,29 +14,21 @@ function getUserDetails() {
 
   const identity = user.id || user.email || user.username;
 
-  const nameKey = identity
-    ? `researcherName_${identity}`
-    : "researcherName";
-
-  const photoKey = identity
-    ? `researcherPhoto_${identity}`
-    : "researcherPhoto";
-
   return {
-    name:
-      localStorage.getItem("researcherName") ||
-      user.name ||
-      user.username ||
-      localStorage.getItem(nameKey) ||
-      "Researcher",
+    name: identity
+      ? localStorage.getItem(`researcherName_${identity}`) ||
+        user.name ||
+        user.username ||
+        "Researcher"
+      : "Researcher",
 
-    photo:
-      localStorage.getItem("researcherPhoto") ||
-      user.profile_photo ||
-      user.profilePhoto ||
-      user.photo ||
-      localStorage.getItem(photoKey) ||
-      ""
+    photo: identity
+      ? localStorage.getItem(`researcherPhoto_${identity}`) ||
+        user.profile_photo ||
+        user.profilePhoto ||
+        user.photo ||
+        ""
+      : ""
   };
 }
 
@@ -44,8 +37,58 @@ export default function Header() {
   const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      try {
+        const response = await api.get("/api/auth/profile");
+
+        if (!active) return;
+
+        const profile = response.data;
+        const identity =
+          profile.id ||
+          profile.email ||
+          profile.username;
+
+        const name =
+          profile.name ||
+          profile.username ||
+          "Researcher";
+
+        const photo =
+          profile.profile_photo ||
+          profile.profilePhoto ||
+          profile.photo ||
+          "";
+
+        if (identity) {
+          localStorage.setItem(
+            `researcherName_${identity}`,
+            name
+          );
+
+          if (photo) {
+            localStorage.setItem(
+              `researcherPhoto_${identity}`,
+              photo
+            );
+          }
+        }
+
+        setUser({ name, photo });
+      } catch (error) {
+        if (active) {
+          setUser(getUserDetails());
+        }
+      }
+    };
+
+    loadProfile();
+
     const updateProfile = () => {
       setUser(getUserDetails());
+      loadProfile();
     };
 
     window.addEventListener("storage", updateProfile);
@@ -53,6 +96,7 @@ export default function Header() {
     window.addEventListener("profileUpdated", updateProfile);
 
     return () => {
+      active = false;
       window.removeEventListener("storage", updateProfile);
       window.removeEventListener("researcherNameChanged", updateProfile);
       window.removeEventListener("profileUpdated", updateProfile);
