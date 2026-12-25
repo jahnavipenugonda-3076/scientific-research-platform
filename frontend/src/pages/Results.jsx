@@ -9,10 +9,7 @@ import {
   AlertCircle
 } from "lucide-react";
 
-import {
-  getResearchList,
-  getWorkflowHistory
-} from "../services/api";
+import { getWorkflowHistory } from "../services/api";
 
 export default function Results() {
   const [records, setRecords] = useState([]);
@@ -25,23 +22,23 @@ export default function Results() {
     setError("");
 
     try {
-      const [researchData, workflowData] =
-        await Promise.all([
-          getResearchList(),
-          getWorkflowHistory()
-        ]);
+      const response = await getWorkflowHistory();
 
-      setRecords(
-        Array.isArray(researchData)
-          ? researchData
-          : researchData.value || []
-      );
+      const history = Array.isArray(response)
+        ? response
+        : response?.history || [];
 
-      setWorkflows(workflowData.history || []);
+      setWorkflows(history);
+
+      // Use workflow history as research submissions too.
+      setRecords(history);
 
     } catch (err) {
+      console.error("Research Results API error:", err);
+
       setError(
         err.response?.data?.detail ||
+        err.message ||
         "Unable to load research results."
       );
     } finally {
@@ -87,12 +84,24 @@ export default function Results() {
           <p>No research submissions available.</p>
         )}
 
-        {records.map((item) => (
+        {!loading && records.map((item) => (
           <div className="agent-result" key={item.id}>
             <h3>{item.topic}</h3>
+
             <p>Research ID: {item.id}</p>
-            <p>Status: {item.status}</p>
-            <p>Created: {item.created_at || "Not available"}</p>
+
+            <p>
+              Status: {item.status}
+            </p>
+
+            <p>
+              Completed Agents: {item.completed_agents}/
+              {item.total_agents}
+            </p>
+
+            <p>
+              Created: {item.created_at || "Not available"}
+            </p>
           </div>
         ))}
       </section>
@@ -110,7 +119,7 @@ export default function Results() {
           <p>No workflow history available.</p>
         )}
 
-        {workflows.map((item) => (
+        {!loading && workflows.map((item) => (
           <div className="agent-result" key={item.id}>
 
             <h3>{item.topic}</h3>
@@ -135,7 +144,9 @@ export default function Results() {
               {item.total_agents}
             </p>
 
-            <p>Created: {item.created_at || "Not available"}</p>
+            <p>
+              Created: {item.created_at || "Not available"}
+            </p>
 
             {item.error && (
               <p className="error">
@@ -152,10 +163,12 @@ export default function Results() {
                     {name.replaceAll("_", " ")}
                   </summary>
 
-                  <pre style={{
-                    whiteSpace: "pre-wrap",
-                    overflowX: "auto"
-                  }}>
+                  <pre
+                    style={{
+                      whiteSpace: "pre-wrap",
+                      overflowX: "auto"
+                    }}
+                  >
                     {JSON.stringify(output, null, 2)}
                   </pre>
                 </details>
