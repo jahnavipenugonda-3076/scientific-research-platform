@@ -1,5 +1,4 @@
 
-
 import { useState } from "react";
 import { runResearch } from "../services/api";
 
@@ -12,7 +11,9 @@ export default function Research() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (topic.trim().length < 3) {
+    const cleanTopic = topic.trim();
+
+    if (cleanTopic.length < 3) {
       setError("Enter a topic with at least 3 characters.");
       return;
     }
@@ -22,8 +23,24 @@ export default function Research() {
     setResult(null);
 
     try {
-      const data = await runResearch(topic.trim());
-      setResult(data);
+      const response = await runResearch(cleanTopic);
+
+      // Support both direct and nested API responses
+      const data = response?.data || response;
+
+      setResult({
+        id: data?.run_id ?? data?.id ?? response?.run_id ?? response?.id ?? "N/A",
+        topic: data?.topic ?? response?.topic ?? cleanTopic,
+        status: data?.status ?? response?.status ?? "Completed",
+        message:
+          response?.message ||
+          "Research workflow executed successfully.",
+        completedAgents:
+          data?.completed_agents ?? data?.completedAgents ?? null,
+        totalAgents:
+          data?.total_agents ?? data?.totalAgents ?? null,
+      });
+
     } catch (err) {
       console.error("Research API error:", err);
 
@@ -62,7 +79,7 @@ export default function Research() {
           className="primary-button"
           disabled={loading}
         >
-          {loading ? "Submitting..." : "Start Research"}
+          {loading ? "Running AI Workflow..." : "Start Research"}
         </button>
       </form>
 
@@ -72,10 +89,28 @@ export default function Research() {
         <section className="panel">
           <h2>Research Submission Result</h2>
 
-          <p><strong>Research ID:</strong> {result.id}</p>
-          <p><strong>Topic:</strong> {result.topic}</p>
-          <p><strong>Status:</strong> {result.status}</p>
-          <p><strong>Message:</strong> {result.message}</p>
+          <p>
+            <strong>Research ID:</strong> {result.id}
+          </p>
+
+          <p>
+            <strong>Topic:</strong> {result.topic}
+          </p>
+
+          <p>
+            <strong>Status:</strong> {result.status}
+          </p>
+
+          <p>
+            <strong>Message:</strong> {result.message}
+          </p>
+
+          {result.completedAgents !== null && (
+            <p>
+              <strong>Completed Agents:</strong>{" "}
+              {result.completedAgents}/{result.totalAgents}
+            </p>
+          )}
         </section>
       )}
     </div>
