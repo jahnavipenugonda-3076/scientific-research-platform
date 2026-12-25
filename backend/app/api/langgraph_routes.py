@@ -35,7 +35,12 @@ def run_langgraph_research(
             user_id=user_id
         )
 
+        if not isinstance(result, dict):
+            result = {"result": result}
+
         return {
+            "id": result.get("id"),
+            "topic": result.get("topic", topic),
             "status": "success",
             "message": "Research workflow executed",
             "data": result
