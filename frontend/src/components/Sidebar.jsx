@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { name: "Dashboard", path: "/", icon: LayoutDashboard },
+  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { name: "Research", path: "/research", icon: FlaskConical },
   { name: "AI Agents", path: "/agents", icon: Bot },
   { name: "Literature Review", path: "/literature", icon: BookOpen },
