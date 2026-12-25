@@ -45,7 +45,17 @@ export default function Agents() {
     setLoading(true);
     setError("");
     setResult(null);
+    const storedUser = JSON.parse(
+  localStorage.getItem("user") || "null"
+);
 
+const userId = storedUser?.id;
+
+if (!userId) {
+  setError("User session not found. Please log in again.");
+  setLoading(false);
+  return;
+}
     try {
       const data = await runLangGraphResearch(
   topic.trim(),
