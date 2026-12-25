@@ -38,14 +38,14 @@ def run_langgraph_research(
         if not isinstance(result, dict):
             result = {"result": result}
 
-        return {
-            "id": result.get("id"),
-            "topic": result.get("topic", topic),
-            "status": "success",
-            "message": "Research workflow executed",
-            "data": result
-        }
-
+       return {
+    "id": result.get("run_id"),
+    "run_id": result.get("run_id"),
+    "topic": result.get("topic", topic),
+    "status": result.get("status", "completed"),
+    "message": "Research workflow executed",
+    "data": result
+}
     except HTTPException:
         raise
 
