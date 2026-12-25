@@ -4,19 +4,6 @@ import json
 from app.database.connection import get_connection
 
 
-def ensure_results_column(cursor):
-    """Add results column without deleting existing workflow history."""
-
-    cursor.execute("PRAGMA table_info(workflow_runs)")
-    columns = [row["name"] for row in cursor.fetchall()]
-
-    if "results" not in columns:
-        cursor.execute(
-            "ALTER TABLE workflow_runs ADD COLUMN results TEXT"
-        )
-        cursor.connection.commit()
-
-
 def save_workflow_run(
     user_id: int,
     topic: str,
@@ -30,7 +17,6 @@ def save_workflow_run(
 
     try:
         cursor = connection.cursor()
-        ensure_results_column(cursor)
 
         results_json = json.dumps(results, default=str)
 
@@ -45,7 +31,8 @@ def save_workflow_run(
                 error,
                 results
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
             """,
             (
                 user_id,
@@ -58,8 +45,10 @@ def save_workflow_run(
             )
         )
 
+        run_id = cursor.fetchone()["id"]
         connection.commit()
-        return cursor.lastrowid
+
+        return run_id
 
     finally:
         connection.close()
@@ -70,13 +59,12 @@ def get_workflow_history(user_id: int):
 
     try:
         cursor = connection.cursor()
-        ensure_results_column(cursor)
 
         cursor.execute(
             """
             SELECT *
             FROM workflow_runs
-            WHERE user_id = ?
+            WHERE user_id = %s
             ORDER BY id DESC
             """,
             (user_id,)
@@ -107,13 +95,12 @@ def get_workflow_by_id(run_id: int, user_id: int):
 
     try:
         cursor = connection.cursor()
-        ensure_results_column(cursor)
 
         cursor.execute(
             """
             SELECT *
             FROM workflow_runs
-            WHERE id = ? AND user_id = ?
+            WHERE id = %s AND user_id = %s
             """,
             (run_id, user_id)
         )
