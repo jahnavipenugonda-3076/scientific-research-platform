@@ -1,6 +1,6 @@
 
-
 import { useEffect, useState } from "react";
+
 import {
   FlaskConical,
   Bot,
@@ -16,22 +16,78 @@ import {
 export default function Dashboard() {
   const [history, setHistory] = useState([]);
   const [datasetCount, setDatasetCount] = useState(0);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const loadDashboard = async () => {
-    try {
-      const [workflowData, datasetData] =
-        await Promise.all([
-          getWorkflowHistory(),
-          getDatasets()
-        ]);
+    setLoading(true);
+    setError("");
 
-      setHistory(workflowData.history || []);
-      setDatasetCount(datasetData.count || 0);
-      setError("");
+    try {
+      // Load workflow history and datasets independently
+      const results = await Promise.allSettled([
+        getWorkflowHistory(),
+        getDatasets()
+      ]);
+
+      const workflowResult = results[0];
+      const datasetResult = results[1];
+
+      if (workflowResult.status === "fulfilled") {
+        const data = workflowResult.value;
+
+        const workflowList = Array.isArray(data)
+          ? data
+          : data?.history || [];
+
+        setHistory(workflowList);
+      } else {
+        console.error(
+          "Workflow history error:",
+          workflowResult.reason
+        );
+
+        setHistory([]);
+      }
+
+      if (datasetResult.status === "fulfilled") {
+        const data = datasetResult.value;
+
+        const datasetList = Array.isArray(data)
+          ? data
+          : data?.datasets || data?.files || [];
+
+        const count = Array.isArray(datasetList)
+          ? datasetList.length
+          : Number(data?.count || 0);
+
+        setDatasetCount(count);
+      } else {
+        console.error(
+          "Dataset loading error:",
+          datasetResult.reason
+        );
+
+        setDatasetCount(0);
+      }
+
+      if (
+        workflowResult.status === "rejected" &&
+        datasetResult.status === "rejected"
+      ) {
+        setError("Unable to load dashboard data. Please try again.");
+      } else if (
+        workflowResult.status === "rejected" ||
+        datasetResult.status === "rejected"
+      ) {
+        setError("Some dashboard data could not be loaded.");
+      }
+
     } catch (err) {
+      console.error("Dashboard error:", err);
       setError("Unable to load dashboard data.");
-      console.error(err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -40,7 +96,7 @@ export default function Dashboard() {
   }, []);
 
   const completed = history.filter(
-    item => item.status === "completed"
+    (item) => item.status === "completed"
   ).length;
 
   const cards = [
@@ -68,28 +124,38 @@ export default function Dashboard() {
 
   return (
     <div className="page">
+
       <div className="page-heading">
         <div>
           <h1>Dashboard</h1>
-          <p>Welcome to your scientific research workspace.</p>
+          <p>
+            Welcome to your scientific research workspace.
+          </p>
         </div>
 
         <button
           className="primary-button"
           onClick={loadDashboard}
+          disabled={loading}
         >
-          Refresh
+          {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error">{error}</p>
+      )}
 
       <div className="stats-grid">
-        {cards.map(card => {
+
+        {cards.map((card) => {
           const Icon = card.icon;
 
           return (
-            <div className="stat-card" key={card.title}>
+            <div
+              className="stat-card"
+              key={card.title}
+            >
               <div className="stat-icon">
                 <Icon size={23} />
               </div>
@@ -99,15 +165,21 @@ export default function Dashboard() {
             </div>
           );
         })}
+
       </div>
 
       <section className="panel">
+
         <h2>Recent Research Activity</h2>
 
-        {history.length === 0 ? (
+        {loading && history.length === 0 ? (
+          <p>Loading research activity...</p>
+        ) : history.length === 0 ? (
           <p>No research runs available yet.</p>
         ) : (
+
           <div className="table-wrap">
+
             <table>
               <thead>
                 <tr>
@@ -118,24 +190,32 @@ export default function Dashboard() {
               </thead>
 
               <tbody>
-                {history.slice(0, 8).map(item => (
+                {history.slice(0, 8).map((item) => (
                   <tr key={item.id}>
                     <td>{item.topic}</td>
+
                     <td>
-                      <span className={`status ${item.status}`}>
+                      <span
+                        className={`status ${item.status}`}
+                      >
                         {item.status}
                       </span>
                     </td>
+
                     <td>
-                      {item.completed_agents}/7
+                      {item.completed_agents}/
+                      {item.total_agents || 7}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+
           </div>
         )}
+
       </section>
+
     </div>
   );
 }
