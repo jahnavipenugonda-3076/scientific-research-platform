@@ -29,8 +29,6 @@ export default function Results() {
         : response?.history || [];
 
       setWorkflows(history);
-
-      // Use workflow history as research submissions too.
       setRecords(history);
 
     } catch (err) {
@@ -88,15 +86,15 @@ export default function Results() {
           <div className="agent-result" key={item.id}>
             <h3>{item.topic}</h3>
 
-            <p>Research ID: {item.id}</p>
-
             <p>
-              Status: {item.status}
+              Research ID: {item.research_id ?? "N/A"}
             </p>
+
+            <p>Status: {item.status}</p>
 
             <p>
               Completed Agents: {item.completed_agents}/
-              {item.total_agents}
+              {item.total_agents || 7}
             </p>
 
             <p>
@@ -124,7 +122,13 @@ export default function Results() {
 
             <h3>{item.topic}</h3>
 
-            <p>Run ID: {item.id}</p>
+            <p>
+              Run ID: {item.id}
+            </p>
+
+            <p>
+              Research ID: {item.research_id ?? "N/A"}
+            </p>
 
             <p>
               Status:{" "}
@@ -141,7 +145,7 @@ export default function Results() {
 
             <p>
               Completed Agents: {item.completed_agents}/
-              {item.total_agents}
+              {item.total_agents || 7}
             </p>
 
             <p>
