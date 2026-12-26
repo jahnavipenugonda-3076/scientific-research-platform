@@ -1,10 +1,10 @@
-
 import os
 import hmac
 import hashlib
 import secrets
-import requests
+import smtplib
 
+from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -114,30 +114,36 @@ def get_otp_hash(email, value):
 
 
 # -------------------------
-# RESEND EMAIL SERVICE
+# BREVO SMTP EMAIL SERVICE
 # -------------------------
 
 def send_otp_email(email, otp):
 
-    api_key = os.getenv("RESEND_API_KEY")
-    sender = os.getenv("RESEND_FROM_EMAIL")
+    smtp_server = os.getenv("BREVO_SMTP_SERVER")
+    smtp_port = int(os.getenv("BREVO_SMTP_PORT", "587"))
+    smtp_login = os.getenv("BREVO_SMTP_LOGIN")
+    smtp_key = os.getenv("BREVO_SMTP_KEY")
+    sender = os.getenv("BREVO_FROM_EMAIL")
 
-    if not api_key or not sender:
-        print("RESEND ERROR: Missing email configuration.")
+    if not all([
+        smtp_server,
+        smtp_login,
+        smtp_key,
+        sender
+    ]):
+        print("BREVO ERROR: Missing SMTP configuration.")
         raise RuntimeError("Email configuration missing.")
 
-    try:
-        response = requests.post(
-            "https://api.resend.com/emails",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json"
-            },
-            json={
-                "from": sender,
-                "to": [email],
-                "subject": "Scientific Research Platform - Password Reset",
-                "text": f"""
+    message = EmailMessage()
+
+    message["From"] = sender
+    message["To"] = email
+    message["Subject"] = (
+        "Scientific Research Platform - Password Reset"
+    )
+
+    message.set_content(
+        f"""
 Hello,
 
 Your password reset OTP is: {otp}
@@ -151,44 +157,41 @@ please ignore this email.
 
 Scientific Research Platform
 """
-            },
-            timeout=20
-        )
-
-    except requests.exceptions.Timeout:
-        print("RESEND ERROR: Request timed out.")
-        raise RuntimeError("Email service timeout.")
-
-    except requests.exceptions.RequestException as error:
-        print(
-            "RESEND ERROR: Network request failed:",
-            type(error).__name__
-        )
-        raise RuntimeError("Email service connection failed.")
-
-    if response.status_code not in (200, 201):
-
-        try:
-            error_data = response.json()
-        except ValueError:
-            error_data = response.text
-
-        print(
-            "RESEND FULL ERROR:",
-            "HTTP", response.status_code,
-            error_data
-        )
-
-        raise RuntimeError("Resend rejected the email request.")
+    )
 
     try:
-        result = response.json()
-        email_id = result.get("id", "Not provided")
-        print("RESEND SUCCESS: Email accepted. ID:", email_id)
-    except (ValueError, AttributeError):
-        print("RESEND SUCCESS: HTTP", response.status_code)
+        with smtplib.SMTP(
+            smtp_server,
+            smtp_port,
+            timeout=30
+        ) as server:
 
-    return True
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+
+            server.login(
+                smtp_login,
+                smtp_key
+            )
+
+            server.send_message(message)
+
+        print("BREVO SUCCESS: OTP email accepted.")
+
+        return True
+
+    except Exception as error:
+
+        print(
+            "BREVO SMTP ERROR:",
+            type(error).__name__,
+            str(error)
+        )
+
+        raise RuntimeError(
+            "Unable to send OTP email through Brevo."
+        ) from error
 
 
 # -------------------------
