@@ -99,6 +99,24 @@ def initialize_postgres():
                 ADD COLUMN IF NOT EXISTS results TEXT
             """)
 
+            # Password reset OTP table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS password_reset_otps (
+                    id BIGSERIAL PRIMARY KEY,
+                    email TEXT NOT NULL,
+                    otp_hash TEXT NOT NULL,
+                    expires_at TIMESTAMP NOT NULL,
+                    attempts INTEGER DEFAULT 0,
+                    verified INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_password_reset_email
+                ON password_reset_otps(email)
+            """)
+
         connection.commit()
 
     finally:
@@ -171,6 +189,24 @@ def initialize_sqlite():
             cursor.execute(
                 "ALTER TABLE workflow_runs ADD COLUMN results TEXT"
             )
+
+        # Password reset OTP table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS password_reset_otps (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                otp_hash TEXT NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                attempts INTEGER DEFAULT 0,
+                verified INTEGER DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cursor.execute("""
+            CREATE INDEX IF NOT EXISTS idx_password_reset_email
+            ON password_reset_otps(email)
+        """)
 
         connection.commit()
 
