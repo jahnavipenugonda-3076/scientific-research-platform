@@ -65,15 +65,23 @@ def get_workflow_history(user_id: int):
             SELECT *
             FROM workflow_runs
             WHERE user_id = %s
-            ORDER BY id DESC
+            ORDER BY id ASC
             """,
             (user_id,)
         )
 
-        records = []
+        records = cursor.fetchall()
+        history = []
 
-        for row in cursor.fetchall():
+        for index, row in enumerate(records, start=1):
             item = dict(row)
+
+            # Keep the original database ID internally.
+            item["database_id"] = item["id"]
+
+            # Display account-wise Research ID.
+            item["id"] = index
+            item["research_id"] = index
 
             try:
                 item["results"] = json.loads(
@@ -82,9 +90,9 @@ def get_workflow_history(user_id: int):
             except (json.JSONDecodeError, TypeError):
                 item["results"] = {}
 
-            records.append(item)
+            history.append(item)
 
-        return records
+        return history[::-1]
 
     finally:
         connection.close()
@@ -96,6 +104,7 @@ def get_workflow_by_id(run_id: int, user_id: int):
     try:
         cursor = connection.cursor()
 
+        # Find the actual database record using its global ID.
         cursor.execute(
             """
             SELECT *
@@ -111,6 +120,23 @@ def get_workflow_by_id(run_id: int, user_id: int):
             return None
 
         item = dict(row)
+
+        # Calculate account-wise Research ID.
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS research_number
+            FROM workflow_runs
+            WHERE user_id = %s AND id <= %s
+            """,
+            (user_id, run_id)
+        )
+
+        count_row = cursor.fetchone()
+        research_id = count_row["research_number"]
+
+        item["database_id"] = item["id"]
+        item["id"] = research_id
+        item["research_id"] = research_id
 
         try:
             item["results"] = json.loads(
