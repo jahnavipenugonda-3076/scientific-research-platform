@@ -123,24 +123,21 @@ def send_otp_email(email, otp):
     sender = os.getenv("RESEND_FROM_EMAIL")
 
     if not api_key or not sender:
-        raise RuntimeError(
-            "Resend email configuration is missing."
-        )
+        print("RESEND ERROR: Missing email configuration.")
+        raise RuntimeError("Email configuration missing.")
 
-    response = requests.post(
-        "https://api.resend.com/emails",
-
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        },
-
-        json={
-            "from": sender,
-            "to": [email],
-            "subject": "Scientific Research Platform - Password Reset",
-
-            "text": f"""
+    try:
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "from": sender,
+                "to": [email],
+                "subject": "Scientific Research Platform - Password Reset",
+                "text": f"""
 Hello,
 
 Your password reset OTP is: {otp}
@@ -154,15 +151,48 @@ please ignore this email.
 
 Scientific Research Platform
 """
-        },
+            },
+            timeout=20
+        )
 
-        timeout=20
-    )
+    except requests.exceptions.Timeout:
+        print("RESEND ERROR: Request timed out.")
+        raise RuntimeError("Email service timeout.")
+
+    except requests.exceptions.RequestException as error:
+        print(
+            "RESEND ERROR: Network request failed:",
+            type(error).__name__
+        )
+        raise RuntimeError("Email service connection failed.")
 
     if response.status_code not in (200, 201):
-        raise RuntimeError(
-            f"Email delivery failed: {response.status_code}"
+
+        error_name = "Unknown"
+        error_code = "Unknown"
+
+        try:
+            error_data = response.json()
+            error_name = str(error_data.get("name", "Unknown"))
+            error_code = str(error_data.get("statusCode", "Unknown"))
+        except (ValueError, AttributeError):
+            pass
+
+        print(
+            "RESEND ERROR:",
+            "HTTP", response.status_code,
+            "Type:", error_name,
+            "Code:", error_code
         )
+
+        raise RuntimeError("Resend rejected the email request.")
+
+    try:
+        result = response.json()
+        email_id = result.get("id", "Not provided")
+        print("RESEND SUCCESS: Email accepted. ID:", email_id)
+    except (ValueError, AttributeError):
+        print("RESEND SUCCESS: HTTP", response.status_code)
 
     return True
 
@@ -315,7 +345,13 @@ def forgot_password(request: ForgotPasswordRequest):
         try:
             send_otp_email(email, otp)
 
-        except Exception:
+        except Exception as error:
+
+            print(
+                "FORGOT PASSWORD EMAIL FAILURE:",
+                type(error).__name__
+            )
+
             cursor.execute(
                 "DELETE FROM password_reset_otps WHERE email = %s",
                 (email,)
