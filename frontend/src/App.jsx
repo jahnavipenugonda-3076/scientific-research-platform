@@ -12,8 +12,10 @@ import Results from "./pages/Results.jsx";
 import Reports from "./pages/Reports.jsx";
 import Literature from "./pages/Literature.jsx";
 import SettingsPage from "./pages/Settings.jsx";
+
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
 
 import "./index.css";
 
@@ -32,6 +34,10 @@ export default function App() {
         {/* Authentication pages */}
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
 
         {/* Protected application pages */}
         <Route
