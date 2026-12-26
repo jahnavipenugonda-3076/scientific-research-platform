@@ -1,12 +1,11 @@
-import requests
+
 import os
 import hmac
 import hashlib
 import secrets
-import smtplib
+import requests
 
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, EmailStr, Field
@@ -21,7 +20,10 @@ from app.services.auth_service import (
 
 router = APIRouter()
 
-SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-this-key")
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "development-only-change-this-key"
+)
 
 
 # -------------------------
@@ -55,7 +57,11 @@ class ForgotPasswordRequest(BaseModel):
 
 class VerifyOTPRequest(BaseModel):
     email: EmailStr
-    otp: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+    otp: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^[0-9]{6}$"
+    )
 
 
 class ResetPasswordRequest(BaseModel):
@@ -79,8 +85,27 @@ def get_user_data(user):
     }
 
 
+def current_utc():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def is_expired(expiry):
+    if isinstance(expiry, str):
+        expiry = datetime.fromisoformat(
+            expiry.replace("Z", "+00:00")
+        )
+
+    if expiry.tzinfo is not None:
+        expiry = expiry.astimezone(
+            timezone.utc
+        ).replace(tzinfo=None)
+
+    return expiry <= current_utc()
+
+
 def get_otp_hash(email, value):
     message = f"{email}:{value}".encode()
+
     return hmac.new(
         SECRET_KEY.encode(),
         message,
@@ -88,42 +113,58 @@ def get_otp_hash(email, value):
     ).hexdigest()
 
 
+# -------------------------
+# RESEND EMAIL SERVICE
+# -------------------------
+
 def send_otp_email(email, otp):
-    sender = os.getenv("SMTP_EMAIL")
-    app_password = os.getenv("SMTP_APP_PASSWORD")
 
-    if not sender or not app_password:
-        raise RuntimeError("Email settings are not configured.")
+    api_key = os.getenv("RESEND_API_KEY")
+    sender = os.getenv("RESEND_FROM_EMAIL")
 
-    message = EmailMessage()
-    message["Subject"] = "Scientific Research Platform - Password Reset"
-    message["From"] = sender
-    message["To"] = email
+    if not api_key or not sender:
+        raise RuntimeError(
+            "Resend email configuration is missing."
+        )
 
-    message.set_content(
-        f"""
+    response = requests.post(
+        "https://api.resend.com/emails",
+
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        },
+
+        json={
+            "from": sender,
+            "to": [email],
+            "subject": "Scientific Research Platform - Password Reset",
+
+            "text": f"""
 Hello,
 
 Your password reset OTP is: {otp}
 
 This OTP is valid for 5 minutes.
 
-If you did not request this password reset, please ignore this email.
+Do not share this OTP with anyone.
+
+If you did not request this password reset,
+please ignore this email.
 
 Scientific Research Platform
 """
+        },
+
+        timeout=20
     )
 
-    with smtplib.SMTP_SSL(
-        os.getenv("SMTP_HOST", "smtp.gmail.com"),
-        int(os.getenv("SMTP_PORT", "465"))
-    ) as server:
-        server.login(sender, app_password)
-        server.send_message(message)
+    if response.status_code not in (200, 201):
+        raise RuntimeError(
+            f"Email delivery failed: {response.status_code}"
+        )
 
-
-def current_utc():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return True
 
 
 # -------------------------
@@ -132,6 +173,7 @@ def current_utc():
 
 @router.post("/register")
 def register(request: RegisterRequest):
+
     if len(request.password) < 8:
         raise HTTPException(
             status_code=400,
@@ -183,6 +225,7 @@ def register(request: RegisterRequest):
 
 @router.post("/login")
 def login(request: LoginRequest):
+
     connection = get_connection()
 
     try:
@@ -196,7 +239,8 @@ def login(request: LoginRequest):
         user = cursor.fetchone()
 
         if not user or not verify_password(
-            request.password, user["password"]
+            request.password,
+            user["password"]
         ):
             raise HTTPException(
                 status_code=401,
@@ -240,7 +284,6 @@ def forgot_password(request: ForgotPasswordRequest):
 
         user = cursor.fetchone()
 
-        # Same response for registered and unregistered emails.
         if not user:
             return {
                 "status": "success",
@@ -249,15 +292,8 @@ def forgot_password(request: ForgotPasswordRequest):
 
         otp = f"{secrets.randbelow(1000000):06d}"
 
-        try:
-            send_otp_email(email, otp)
-        except Exception:
-            raise HTTPException(
-                status_code=503,
-                detail="Unable to send OTP email. Please try again later."
-            )
-
         otp_hash = get_otp_hash(email, otp)
+
         expiry = current_utc() + timedelta(minutes=5)
 
         cursor.execute(
@@ -275,6 +311,22 @@ def forgot_password(request: ForgotPasswordRequest):
         )
 
         connection.commit()
+
+        try:
+            send_otp_email(email, otp)
+
+        except Exception:
+            cursor.execute(
+                "DELETE FROM password_reset_otps WHERE email = %s",
+                (email,)
+            )
+
+            connection.commit()
+
+            raise HTTPException(
+                status_code=503,
+                detail="Unable to send OTP email. Please try again later."
+            )
 
         return {
             "status": "success",
@@ -323,7 +375,7 @@ def verify_otp(request: VerifyOTPRequest):
                 detail="OTP already used"
             )
 
-        if record["expires_at"] <= current_utc():
+        if is_expired(record["expires_at"]):
             raise HTTPException(
                 status_code=400,
                 detail="OTP expired. Request a new OTP."
@@ -335,12 +387,16 @@ def verify_otp(request: VerifyOTPRequest):
                 detail="Too many incorrect attempts. Request a new OTP."
             )
 
-        submitted_hash = get_otp_hash(email, request.otp)
+        submitted_hash = get_otp_hash(
+            email,
+            request.otp
+        )
 
         if not hmac.compare_digest(
             submitted_hash,
             record["otp_hash"]
         ):
+
             cursor.execute(
                 """
                 UPDATE password_reset_otps
@@ -357,7 +413,6 @@ def verify_otp(request: VerifyOTPRequest):
                 detail="Incorrect OTP"
             )
 
-        # Generate a separate short-lived password reset token.
         reset_token = secrets.token_urlsafe(32)
 
         cursor.execute(
@@ -420,13 +475,16 @@ def reset_password(request: ResetPasswordRequest):
                 detail="Please verify your OTP first."
             )
 
-        if record["expires_at"] <= current_utc():
+        if is_expired(record["expires_at"]):
             raise HTTPException(
                 status_code=400,
                 detail="Reset session expired. Request a new OTP."
             )
 
-        submitted_hash = get_otp_hash(email, request.reset_token)
+        submitted_hash = get_otp_hash(
+            email,
+            request.reset_token
+        )
 
         if not hmac.compare_digest(
             submitted_hash,
@@ -443,7 +501,10 @@ def reset_password(request: ResetPasswordRequest):
             SET password = %s
             WHERE email = %s
             """,
-            (hash_password(request.new_password), email)
+            (
+                hash_password(request.new_password),
+                email
+            )
         )
 
         if cursor.rowcount == 0:
@@ -476,6 +537,7 @@ def reset_password(request: ResetPasswordRequest):
 def get_profile(
     user_id: int = Depends(get_current_user_id)
 ):
+
     connection = get_connection()
 
     try:
@@ -512,6 +574,7 @@ def update_profile(
     request: ProfileUpdateRequest,
     user_id: int = Depends(get_current_user_id)
 ):
+
     if request.theme not in ["Light", "Dark"]:
         raise HTTPException(
             status_code=400,
@@ -571,6 +634,7 @@ def update_profile_photo(
     request: ProfilePhotoRequest,
     user_id: int = Depends(get_current_user_id)
 ):
+
     photo = request.photo.strip()
 
     allowed_prefixes = (
