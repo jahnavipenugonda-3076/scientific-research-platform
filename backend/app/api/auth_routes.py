@@ -168,21 +168,15 @@ Scientific Research Platform
 
     if response.status_code not in (200, 201):
 
-        error_name = "Unknown"
-        error_code = "Unknown"
-
         try:
             error_data = response.json()
-            error_name = str(error_data.get("name", "Unknown"))
-            error_code = str(error_data.get("statusCode", "Unknown"))
-        except (ValueError, AttributeError):
-            pass
+        except ValueError:
+            error_data = response.text
 
         print(
-            "RESEND ERROR:",
+            "RESEND FULL ERROR:",
             "HTTP", response.status_code,
-            "Type:", error_name,
-            "Code:", error_code
+            error_data
         )
 
         raise RuntimeError("Resend rejected the email request.")
