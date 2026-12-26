@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from app.workflows.langgraph_workflow import run_langgraph_workflow
 from app.services.workflow_service import (
     get_workflow_history,
-    get_workflow_by_id
+    get_workflow_by_id,
+    get_research_id
 )
 from app.services.auth_service import get_current_user_id
 
@@ -35,13 +36,24 @@ def run_langgraph_research(
             user_id=user_id
         )
 
+        run_id = result.get("run_id")
+
+        research_id = get_research_id(
+            run_id=run_id,
+            user_id=user_id
+        )
+
         return {
-            "id": result.get("run_id"),
-            "run_id": result.get("run_id"),
+            "id": run_id,
+            "run_id": run_id,
+            "research_id": research_id,
             "topic": result.get("topic", topic),
             "status": result.get("status", "completed"),
             "message": "Research workflow executed",
-            "data": result
+            "data": {
+                **result,
+                "research_id": research_id
+            }
         }
 
     except HTTPException:
