@@ -1,10 +1,10 @@
+
 import os
 import hmac
 import hashlib
 import secrets
-import smtplib
+import requests
 
-from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -114,36 +114,32 @@ def get_otp_hash(email, value):
 
 
 # -------------------------
-# BREVO SMTP EMAIL SERVICE
+# BREVO HTTP API EMAIL SERVICE
 # -------------------------
 
 def send_otp_email(email, otp):
 
-    smtp_server = os.getenv("BREVO_SMTP_SERVER")
-    smtp_port = int(os.getenv("BREVO_SMTP_PORT", "587"))
-    smtp_login = os.getenv("BREVO_SMTP_LOGIN")
-    smtp_key = os.getenv("BREVO_SMTP_KEY")
+    api_key = os.getenv("BREVO_API_KEY")
     sender = os.getenv("BREVO_FROM_EMAIL")
 
-    if not all([
-        smtp_server,
-        smtp_login,
-        smtp_key,
-        sender
-    ]):
-        print("BREVO ERROR: Missing SMTP configuration.")
-        raise RuntimeError("Email configuration missing.")
+    if not api_key or not sender:
+        print("BREVO ERROR: Missing API configuration.")
+        raise RuntimeError(
+            "Brevo API configuration missing."
+        )
 
-    message = EmailMessage()
-
-    message["From"] = sender
-    message["To"] = email
-    message["Subject"] = (
-        "Scientific Research Platform - Password Reset"
-    )
-
-    message.set_content(
-        f"""
+    payload = {
+        "sender": {
+            "name": "Scientific Research Platform",
+            "email": sender
+        },
+        "to": [
+            {
+                "email": email
+            }
+        ],
+        "subject": "Scientific Research Platform - Password Reset",
+        "textContent": f"""
 Hello,
 
 Your password reset OTP is: {otp}
@@ -157,40 +153,50 @@ please ignore this email.
 
 Scientific Research Platform
 """
-    )
+    }
 
     try:
-        with smtplib.SMTP(
-            smtp_server,
-            smtp_port,
+
+        response = requests.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "accept": "application/json",
+                "api-key": api_key,
+                "content-type": "application/json"
+            },
+            json=payload,
             timeout=30
-        ) as server:
+        )
 
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
+        if response.status_code not in (200, 201, 202):
 
-            server.login(
-                smtp_login,
-                smtp_key
+            print(
+                "BREVO API ERROR:",
+                response.status_code,
+                response.text
             )
 
-            server.send_message(message)
+            raise RuntimeError(
+                "Brevo email sending failed."
+            )
 
-        print("BREVO SUCCESS: OTP email accepted.")
+        print(
+            "BREVO API SUCCESS:",
+            response.status_code
+        )
 
         return True
 
-    except Exception as error:
+    except requests.RequestException as error:
 
         print(
-            "BREVO SMTP ERROR:",
+            "BREVO API CONNECTION ERROR:",
             type(error).__name__,
             str(error)
         )
 
         raise RuntimeError(
-            "Unable to send OTP email through Brevo."
+            "Brevo API connection failed."
         ) from error
 
 
@@ -212,9 +218,11 @@ def register(request: RegisterRequest):
     try:
         cursor = connection.cursor()
 
+        email = str(request.email).lower()
+
         cursor.execute(
             "SELECT id FROM users WHERE email = %s",
-            (str(request.email).lower(),)
+            (email,)
         )
 
         if cursor.fetchone():
@@ -230,7 +238,7 @@ def register(request: RegisterRequest):
             """,
             (
                 request.name.strip(),
-                str(request.email).lower(),
+                email,
                 hash_password(request.password)
             )
         )
@@ -258,9 +266,11 @@ def login(request: LoginRequest):
     try:
         cursor = connection.cursor()
 
+        email = str(request.email).lower()
+
         cursor.execute(
             "SELECT * FROM users WHERE email = %s",
-            (str(request.email).lower(),)
+            (email,)
         )
 
         user = cursor.fetchone()
@@ -346,7 +356,8 @@ def forgot_password(request: ForgotPasswordRequest):
 
             print(
                 "FORGOT PASSWORD EMAIL FAILURE:",
-                type(error).__name__
+                type(error).__name__,
+                str(error)
             )
 
             cursor.execute(
