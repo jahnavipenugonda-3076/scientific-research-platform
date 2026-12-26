@@ -1,9 +1,14 @@
 
 import axios from "axios";
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  "https://scientific-research-backend.onrender.com"
+).replace(/\/+$/, "");
+
 const api = axios.create({
-  baseURL: "http://127.0.0.1:8000",
-  timeout: 15000,
+  baseURL: API_BASE_URL,
+  timeout: 120000,
   headers: {
     "Content-Type": "application/json"
   }
@@ -22,6 +27,7 @@ api.interceptors.request.use((config) => {
 export const checkBackend = async () => {
   try {
     const response = await api.get("/openapi.json");
+
     return {
       connected: true,
       message: "Backend connected successfully",
@@ -34,8 +40,15 @@ export const checkBackend = async () => {
     };
   }
 };
+
 export const getDatasets = async () => {
   const response = await api.get("/api/data/list");
   return response.data;
 };
+
+export const getWorkflowHistory = async () => {
+  const response = await api.get("/api/langgraph/history");
+  return response.data;
+};
+
 export default api;
