@@ -7,12 +7,14 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setMessage("");
+    setLoading(true);
 
     try {
       const response = await api.post(
@@ -40,6 +42,9 @@ export default function Login() {
         error.message ||
         "Login failed"
       );
+
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -50,7 +55,8 @@ export default function Login() {
         margin: "100px auto",
         padding: "30px",
         background: "white",
-        borderRadius: "12px"
+        borderRadius: "12px",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.08)"
       }}
     >
       <h2>ResearchAI Login</h2>
@@ -62,6 +68,11 @@ export default function Login() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          style={{
+            width: "100%",
+            padding: "12px",
+            boxSizing: "border-box"
+          }}
         />
 
         <br /><br />
@@ -72,12 +83,31 @@ export default function Login() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
+          style={{
+            width: "100%",
+            padding: "12px",
+            boxSizing: "border-box"
+          }}
         />
 
-        <br /><br />
+        <div style={{ textAlign: "right", marginTop: "12px" }}>
+          <Link to="/forgot-password">
+            Forgot Password?
+          </Link>
+        </div>
 
-        <button type="submit">
-          Login
+        <br />
+
+        <button
+          type="submit"
+          disabled={loading}
+          style={{
+            width: "100%",
+            padding: "12px",
+            cursor: "pointer"
+          }}
+        >
+          {loading ? "Logging in..." : "Login"}
         </button>
       </form>
 
@@ -86,7 +116,8 @@ export default function Login() {
       )}
 
       <p>
-        Don't have an account? <Link to="/register">Register</Link>
+        Don't have an account?{" "}
+        <Link to="/register">Register</Link>
       </p>
     </div>
   );
