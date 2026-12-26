@@ -54,6 +54,29 @@ def save_workflow_run(
         connection.close()
 
 
+def get_research_id(run_id: int, user_id: int):
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS research_number
+            FROM workflow_runs
+            WHERE user_id = %s AND id <= %s
+            """,
+            (user_id, run_id)
+        )
+
+        row = cursor.fetchone()
+
+        return row["research_number"]
+
+    finally:
+        connection.close()
+
+
 def get_workflow_history(user_id: int):
     connection = get_connection()
 
@@ -65,7 +88,7 @@ def get_workflow_history(user_id: int):
             SELECT *
             FROM workflow_runs
             WHERE user_id = %s
-            ORDER BY id ASC
+            ORDER BY id DESC
             """,
             (user_id,)
         )
@@ -73,15 +96,13 @@ def get_workflow_history(user_id: int):
         records = cursor.fetchall()
         history = []
 
-        for index, row in enumerate(records, start=1):
+        for row in records:
             item = dict(row)
 
-            # Keep the original database ID internally.
             item["database_id"] = item["id"]
-
-            # Display account-wise Research ID.
-            item["id"] = index
-            item["research_id"] = index
+            item["research_id"] = get_research_id(
+                item["id"], user_id
+            )
 
             try:
                 item["results"] = json.loads(
@@ -92,7 +113,7 @@ def get_workflow_history(user_id: int):
 
             history.append(item)
 
-        return history[::-1]
+        return history
 
     finally:
         connection.close()
@@ -104,7 +125,6 @@ def get_workflow_by_id(run_id: int, user_id: int):
     try:
         cursor = connection.cursor()
 
-        # Find the actual database record using its global ID.
         cursor.execute(
             """
             SELECT *
@@ -121,22 +141,8 @@ def get_workflow_by_id(run_id: int, user_id: int):
 
         item = dict(row)
 
-        # Calculate account-wise Research ID.
-        cursor.execute(
-            """
-            SELECT COUNT(*) AS research_number
-            FROM workflow_runs
-            WHERE user_id = %s AND id <= %s
-            """,
-            (user_id, run_id)
-        )
-
-        count_row = cursor.fetchone()
-        research_id = count_row["research_number"]
-
         item["database_id"] = item["id"]
-        item["id"] = research_id
-        item["research_id"] = research_id
+        item["research_id"] = get_research_id(run_id, user_id)
 
         try:
             item["results"] = json.loads(
