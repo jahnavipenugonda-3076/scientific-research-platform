@@ -27,7 +27,11 @@ export default function Results() {
       const history = Array.isArray(response)
         ? response
         : response?.history || [];
-
+      console.log("LATEST RESEARCH HISTORY:", history.slice(0, 3).map(item => ({
+  run_id: item.id,
+  research_id: item.research_id,
+  topic: item.topic
+})));
       setWorkflows(history);
       setRecords(history);
 
