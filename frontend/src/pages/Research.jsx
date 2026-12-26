@@ -24,21 +24,27 @@ export default function Research() {
 
     try {
       const response = await runResearch(cleanTopic);
-
-      // Support both direct and nested API responses
       const data = response?.data || response;
+      const details = data?.data || data;
 
       setResult({
-        id: data?.run_id ?? data?.id ?? response?.run_id ?? response?.id ?? "N/A",
-        topic: data?.topic ?? response?.topic ?? cleanTopic,
-        status: data?.status ?? response?.status ?? "Completed",
+        id:
+          data?.research_id ??
+          details?.research_id ??
+          "N/A",
+        topic: data?.topic ?? details?.topic ?? cleanTopic,
+        status: data?.status ?? details?.status ?? "Completed",
         message:
-          response?.message ||
+          data?.message ||
           "Research workflow executed successfully.",
         completedAgents:
-          data?.completed_agents ?? data?.completedAgents ?? null,
+          details?.completed_agents ??
+          details?.completedAgents ??
+          null,
         totalAgents:
-          data?.total_agents ?? data?.totalAgents ?? null,
+          details?.total_agents ??
+          details?.totalAgents ??
+          null,
       });
 
     } catch (err) {
