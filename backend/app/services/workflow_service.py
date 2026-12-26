@@ -64,13 +64,13 @@ def get_research_id(run_id: int, user_id: int):
             """
             SELECT COUNT(*) AS research_number
             FROM workflow_runs
-            WHERE user_id = %s AND id <= %s
+            WHERE user_id = %s
+              AND id <= %s
             """,
             (user_id, run_id)
         )
 
         row = cursor.fetchone()
-
         return row["research_number"]
 
     finally:
@@ -85,10 +85,17 @@ def get_workflow_history(user_id: int):
 
         cursor.execute(
             """
-            SELECT *
-            FROM workflow_runs
-            WHERE user_id = %s
-            ORDER BY id DESC
+            SELECT
+                current_run.*,
+                (
+                    SELECT COUNT(*)
+                    FROM workflow_runs AS previous_run
+                    WHERE previous_run.user_id = current_run.user_id
+                      AND previous_run.id <= current_run.id
+                ) AS research_id
+            FROM workflow_runs AS current_run
+            WHERE current_run.user_id = %s
+            ORDER BY current_run.id DESC
             """,
             (user_id,)
         )
@@ -100,9 +107,7 @@ def get_workflow_history(user_id: int):
             item = dict(row)
 
             item["database_id"] = item["id"]
-            item["research_id"] = get_research_id(
-                item["id"], user_id
-            )
+            item["research_id"] = int(item["research_id"])
 
             try:
                 item["results"] = json.loads(
@@ -127,9 +132,17 @@ def get_workflow_by_id(run_id: int, user_id: int):
 
         cursor.execute(
             """
-            SELECT *
-            FROM workflow_runs
-            WHERE id = %s AND user_id = %s
+            SELECT
+                current_run.*,
+                (
+                    SELECT COUNT(*)
+                    FROM workflow_runs AS previous_run
+                    WHERE previous_run.user_id = current_run.user_id
+                      AND previous_run.id <= current_run.id
+                ) AS research_id
+            FROM workflow_runs AS current_run
+            WHERE current_run.id = %s
+              AND current_run.user_id = %s
             """,
             (run_id, user_id)
         )
@@ -142,7 +155,7 @@ def get_workflow_by_id(run_id: int, user_id: int):
         item = dict(row)
 
         item["database_id"] = item["id"]
-        item["research_id"] = get_research_id(run_id, user_id)
+        item["research_id"] = int(item["research_id"])
 
         try:
             item["results"] = json.loads(
