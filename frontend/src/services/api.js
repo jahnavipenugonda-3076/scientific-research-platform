@@ -7,7 +7,7 @@ import axios from "axios";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL ||
-  "http://127.0.0.1:8000"
+  "https://scientific-research-backend.onrender.com"
 ).replace(/\/+$/, "");
 
 console.log("Connected Backend URL:", API_BASE_URL);
